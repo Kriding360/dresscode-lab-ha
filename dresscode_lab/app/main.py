@@ -68,6 +68,11 @@ CREATE TABLE IF NOT EXISTS looks(
 CREATE TABLE IF NOT EXISTS prefs(owner TEXT PRIMARY KEY, data TEXT);
 """
 )
+# migrazioni: solo colonne nuove, mai cancellare dati
+_cols = {r[1] for r in db.execute("PRAGMA table_info(items)")}
+if "part" not in _cols:   # 0.2.0: "" capo da solo, "upper"/"lower"/"full" capo indossato
+    db.execute("ALTER TABLE items ADD COLUMN part TEXT DEFAULT ''")
+    db.commit()
 
 KINDS = {  # tipo -> (slot nel camerino, categoria armadio)
     "cappotto": ("outer", "capispalla"), "giacca": ("outer", "capispalla"), "giubbotto": ("outer", "capispalla"),
@@ -97,14 +102,19 @@ def row(r: sqlite3.Row) -> dict:
 async def worker():
     loop = asyncio.get_running_loop()
     while True:
-        item_id, side, raw = await queue.get()
+        item_id, side, raw, part = await queue.get()
         try:
-            png, color = await loop.run_in_executor(None, ENGINE.cutout, raw)
-            name = f"{item_id}_{side}.png"
-            (MEDIA / name).write_bytes(png)
-            thumb = Image.open(io.BytesIO(png))
+            png, color = await loop.run_in_executor(None, ENGINE.cutout, raw, part)
+            # nome nuovo a ogni ritaglio: le immagini hanno una cache lunga, un ritaglio rifatto deve comparire subito
+            for old in list(MEDIA.glob(f"{item_id}_{side}*.png")) + list(MEDIA.glob(f"{item_id}_{side}*_t.webp")):
+                old.unlink(missing_ok=True)
+            name = f"{item_id}_{side}{int(time.time())}.png"
+            (MEDIA / name).write_bytes(png)                       # piatto: texture del 3D nella scheda
+            vol = await loop.run_in_executor(None, engine.volume, Image.open(io.BytesIO(png)).convert("RGBA"))
+            vol.save(MEDIA / name.replace(".png", "_v.png"))       # con volume: camerino
+            thumb = vol.copy()
             thumb.thumbnail((360, 360))
-            thumb.save(MEDIA / f"{item_id}_{side}_t.webp", "WEBP", quality=82)
+            thumb.save(MEDIA / name.replace(".png", "_t.webp"), "WEBP", quality=82)   # con volume: grucce
             col = "front" if side == "front" else "back"
             db.execute(f"UPDATE items SET {col}=?, color=COALESCE(color,?), status='ready' WHERE id=?", (name, color, item_id))
             db.commit()
@@ -183,28 +193,58 @@ def read_image(data: bytes) -> bytes:
     return out.getvalue()
 
 
+def worn_part(kind: str, worn: str) -> str:
+    """Capo indossato: quale parte del corpo ritagliare. "" = capo fotografato da solo."""
+    if worn not in ("1", "true", "si"):
+        return ""
+    slot = KINDS.get(kind, ("top", "maglie"))[0]
+    return {"top": "upper", "outer": "upper", "bottom": "lower"}.get(slot, "")
+
+
 @app.post("/api/items")
 async def add_item(req: Request, photo: UploadFile = File(...), name: str = Form("Nuovo capo"),
-                   kind: str = Form("tshirt"), season: str = Form("tutto")):
+                   kind: str = Form("tshirt"), season: str = Form("tutto"), worn: str = Form("0")):
     raw = read_image(await photo.read())
     iid = uuid.uuid4().hex[:12]
     orig = f"{iid}_orig.jpg"
     (MEDIA / orig).write_bytes(raw)
     slot, cat = KINDS.get(kind, ("top", "maglie"))
-    db.execute("INSERT INTO items(id,owner,name,kind,slot,cat,season,original,status,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
-               (iid, owner(req), name, kind, slot, cat, season, orig, "in coda", time.time()))
+    part = worn_part(kind, worn)
+    db.execute("INSERT INTO items(id,owner,name,kind,slot,cat,season,original,status,created,part) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+               (iid, owner(req), name, kind, slot, cat, season, orig, "in coda", time.time(), part))
     db.commit()
-    await queue.put((iid, "front", raw))
+    await queue.put((iid, "front", raw, part))
     return {"id": iid, "position": queue.qsize()}
 
 
 @app.post("/api/items/{iid}/back")
 async def add_back(iid: str, photo: UploadFile = File(...)):
+    r = db.execute("SELECT part FROM items WHERE id=?", (iid,)).fetchone()
+    if not r:
+        raise HTTPException(404)
     raw = read_image(await photo.read())
+    (MEDIA / f"{iid}_origback.jpg").write_bytes(raw)
     db.execute("UPDATE items SET status='in coda' WHERE id=?", (iid,))
     db.commit()
-    await queue.put((iid, "back", raw))
+    await queue.put((iid, "back", raw, r["part"] or ""))
     return {"ok": True}
+
+
+@app.post("/api/items/{iid}/recut")
+async def recut(iid: str, req: Request):
+    """Rifà il ritaglio dalle foto originali, per esempio "era indossato: tieni solo il capo"."""
+    r = db.execute("SELECT kind, original FROM items WHERE id=?", (iid,)).fetchone()
+    if not r or not r["original"] or not (MEDIA / r["original"]).exists():
+        raise HTTPException(404, "foto originale non trovata")
+    body = await req.json()
+    part = worn_part(r["kind"], "1" if body.get("worn") else "0")
+    db.execute("UPDATE items SET part=?, status='in coda' WHERE id=?", (part, iid))
+    db.commit()
+    await queue.put((iid, "front", (MEDIA / r["original"]).read_bytes(), part))
+    back = MEDIA / f"{iid}_origback.jpg"
+    if back.exists():
+        await queue.put((iid, "back", back.read_bytes(), part))
+    return {"ok": True, "part": part, "position": queue.qsize()}
 
 
 @app.get("/api/items/{iid}")
@@ -290,9 +330,9 @@ def img(name: str):
 
 # ---------- modalità worker (PC / mini PC) ----------
 @app.post("/worker/cutout")
-async def worker_cutout(photo: UploadFile = File(...)):
+async def worker_cutout(photo: UploadFile = File(...), part: str = Form("")):
     loop = asyncio.get_running_loop()
-    png, color = await loop.run_in_executor(None, ENGINE.cutout_local, await photo.read())
+    png, color = await loop.run_in_executor(None, ENGINE.cutout_local, await photo.read(), part)
     return Response(png, media_type="image/png", headers={"X-Dominant-Color": color})
 
 

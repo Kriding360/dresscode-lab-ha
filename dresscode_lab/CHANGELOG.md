@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+- **Capo in 3D**: la scheda del capo mostra un oggetto 3D "gonfiato" dalla sagoma (davanti = foto, dietro = retro), da girare col dito; doppio tocco per davanti/dietro. Funziona anche su Echo Show e tablet economici; senza WebGL resta la vista a due facce.
+- **Volume ovunque**: ogni ritaglio riceve rilievo, luci e ombre sul server: grucce e camerino sembrano in 3D senza pesare sul dispositivo (i capi già fatti lo prendono con "Rifai il ritaglio").
+- **Eliminare un capo**: basta un tocco sul capo (prima serviva tenerlo premuto, e su Android non funzionava), poi "Elimina questo capo" con conferma.
+- **Capo indossato**: in Atelier "Nella foto il capo è: Indossato da me" ritaglia solo il capo (sopra o sotto) e lascia fuori la persona. Nella scheda: "Era indossato: tieni solo il capo" rifà il ritaglio dalla foto originale.
+- Armadio fitto con i capi sovrapposti come su un'asta; Atelier con la maglia ologramma e i passaggi "tolgo lo sfondo → gonfio la sagoma → appendo".
+- Compatibilità con i browser meno recenti (Echo Show 8): colori senza `light-dark()`/`color-mix()`, modalità leggera automatica sui dispositivi lenti. Categorie dell'armadio non più accavallate sul telefono.
+
 ## 0.1.1
 - Meteo e sensore "Dresscode capi": il token di Home Assistant ora si trova anche quando l'immagine base non lo passa al programma; nel registro si vede se c'è e gli eventuali errori di collegamento.
 - Il sensore `sensor.dresscode_capi_totali` compare subito all'avvio.

@@ -10,7 +10,7 @@ import io
 import os
 
 import httpx
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 MODELS = {"light": "u2netp", "quality": "birefnet-general-lite"}
 
@@ -36,6 +36,7 @@ class Engine:
         self.model = MODELS[mode]
         self.max_side = 2048 if mode == "quality" else 1280
         self._session = None
+        self._cloth_session = None
 
     def describe(self) -> dict:
         return {"mode": "remote" if self.remote else self.mode, "model": self.model,
@@ -54,22 +55,74 @@ class Engine:
             self._session = new_session(self.model)
         return self._session
 
+    def _cloth(self):
+        """Modello che separa i vestiti dalla persona (sopra / sotto / abito intero), ~170 MB, caricato solo se serve."""
+        if self._cloth_session is None:
+            from rembg import new_session
+            self._cloth_session = new_session("u2net_cloth_seg")
+        return self._cloth_session
+
     # ---- API usata dalla coda ----
-    def cutout(self, raw: bytes):
+    def cutout(self, raw: bytes, part: str = ""):
+        """part: "" = capo fotografato da solo (steso o appeso); "upper"/"lower"/"full" = capo indossato da una persona."""
         if self.remote:
-            r = httpx.post(f"{self.remote}/worker/cutout", files={"photo": ("p.jpg", raw, "image/jpeg")}, timeout=120)
+            r = httpx.post(f"{self.remote}/worker/cutout", files={"photo": ("p.jpg", raw, "image/jpeg")},
+                           data={"part": part}, timeout=180)
             r.raise_for_status()
             return r.content, r.headers.get("X-Dominant-Color", "#888888")
-        return self.cutout_local(raw)
+        return self.cutout_local(raw, part)
 
-    def cutout_local(self, raw: bytes):
+    def cutout_local(self, raw: bytes, part: str = ""):
         from rembg import remove
         im = Image.open(io.BytesIO(raw)).convert("RGB")
-        out = remove(im, session=self._get(), post_process_mask=True)
+        out = None
+        if part in WORN_PARTS:
+            out = self._worn(im, part)
+        if out is None:   # capo da solo, oppure il modello dei vestiti non ha trovato niente
+            out = remove(im, session=self._get(), post_process_mask=True)
         out = tidy(out)
         buf = io.BytesIO()
         out.save(buf, "PNG", optimize=False)
         return buf.getvalue(), dominant(out)
+
+    def _worn(self, im: Image.Image, part: str):
+        """Ritaglia SOLO il capo indossato.
+        1) trova la persona col ritaglio normale e la inquadra (il modello dei vestiti funziona solo se la persona
+           riempie la foto); 2) legge le probabilità delle classi (1 sopra, 2 sotto, 3 abito intero) e le ingrandisce
+           in modo morbido (rembg ingrandisce l'indice di classe e crea false righe tra una classe e l'altra)."""
+        import numpy as np
+        from rembg import remove
+        W, H = im.size
+        person = remove(im, session=self._get(), only_mask=True)
+        box = person.point(lambda v: 255 if v > 127 else 0).getbbox()
+        if box and (box[2] - box[0]) * (box[3] - box[1]) > W * H * 0.03:
+            px, py = int((box[2] - box[0]) * 0.06) + 8, int((box[3] - box[1]) * 0.04) + 8
+            box = (max(0, box[0] - px), max(0, box[1] - py), min(W, box[2] + px), min(H, box[3] + py))
+        else:
+            box = (0, 0, W, H)
+        crop = im.crop(box)
+        s = self._cloth()
+        z = s.inner_session.run(None, s.normalize(crop, (0.485, 0.456, 0.406), (0.229, 0.224, 0.225), (768, 768)))[0][0]
+        e = np.exp(z - z.max(0, keepdims=True))
+        p = e / e.sum(0, keepdims=True)
+        cls = {"upper": (1, 3), "lower": (2,), "full": (1, 2, 3)}[part]
+        prob = sum(p[c] for c in cls)
+        mc = Image.fromarray((np.clip(prob, 0, 1) * 255).astype(np.uint8), "L").resize(crop.size, Image.Resampling.BILINEAR)
+        # dentro la persona soltanto: niente pezzi di divano o di sfondo scambiati per stoffa
+        mc = ImageChops.multiply(mc, person.crop(box).point(lambda v: 255 if v > 60 else 0))
+        mc = mc.point(lambda v: 255 if v > 127 else 0)
+        if not mc.getbbox():
+            return None
+        # chiusura dei buchi piccoli e bordo sfumato di un pixel
+        mc = mc.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1.2))
+        m = Image.new("L", im.size, 0)
+        m.paste(mc, box[:2])
+        out = im.convert("RGBA")
+        out.putalpha(m)
+        return out
+
+
+WORN_PARTS = ("upper", "lower", "full")
 
 
 def tidy(im: Image.Image) -> Image.Image:
@@ -85,6 +138,41 @@ def tidy(im: Image.Image) -> Image.Image:
     canvas = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
     canvas.paste(im, (pad, pad), im)
     return canvas
+
+
+def volume(im: Image.Image) -> Image.Image:
+    """Dà volume al capo ritagliato ("gonfia la sagoma"): rilievo calcolato dalla distanza dal bordo, luce dall'alto a
+    sinistra, un filo di riflesso. Fatto una volta sul server: armadio e camerino sembrano 3D anche su Echo Show."""
+    try:
+        import cv2
+        import numpy as np
+        a = np.array(im.getchannel("A"))
+        m = (a > 127).astype(np.uint8)
+        if m.sum() < 100:
+            return im
+        d = cv2.distanceTransform(m, cv2.DIST_L2, 5)
+        r = max(3.0, float(d.max()) * 0.55)
+        u = np.clip(d / r, 0, 1)
+        h = np.sqrt(1 - (1 - u) ** 2) * r * 0.55
+        h = cv2.GaussianBlur(h.astype(np.float32), (0, 0), 1.6)
+        gy, gx = np.gradient(h)
+        n = np.dstack([-gx, -gy, np.ones_like(h)])
+        n /= np.linalg.norm(n, axis=2, keepdims=True)
+        light = np.array([-0.35, -0.55, 0.85], np.float32)
+        light /= np.linalg.norm(light)
+        half = light + np.array([0, 0, 1], np.float32)
+        half /= np.linalg.norm(half)
+        diff = np.clip((n * light).sum(2), 0, 1)
+        k = 0.64 + 0.48 * diff                      # al centro (piatto) circa 1: i colori restano quelli veri
+        spec = np.clip((n * half).sum(2), 0, 1) ** 32 * 0.10
+        rgb = np.array(im.convert("RGB"), np.float32)
+        out = np.clip(rgb * k[..., None] + 255 * spec[..., None], 0, 255).astype(np.uint8)
+        res = Image.fromarray(out, "RGB").convert("RGBA")
+        res.putalpha(im.getchannel("A"))
+        return res
+    except Exception as e:   # mai bloccare un capo per l'effetto
+        print(f"volume non applicato: {e}", flush=True)
+        return im
 
 
 def dominant(im: Image.Image) -> str:
