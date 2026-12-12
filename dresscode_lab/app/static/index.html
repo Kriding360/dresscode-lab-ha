@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Guardaroba</title>
+<style>
+:root{color-scheme:light dark;
+--sky1:light-dark(#9fc6e6,#0d1a3a);--sky2:light-dark(#d9d3f2,#241a52);--hill:light-dark(#3f5a73,#0a1430);--grass:light-dark(#2e4a3c,#08121f);
+--panel:light-dark(rgba(255,255,255,.93),rgba(20,26,56,.9));--panel2:light-dark(#f3f5fb,#1b2147);--line:light-dark(rgba(25,40,80,.12),rgba(255,255,255,.12));
+--ink:light-dark(#18243f,#eef1ff);--mute:light-dark(#5a6684,#a7b0d8);--acc:light-dark(#2a4c8a,#8fb3ff);--accInk:light-dark(#fff,#0b1430);--ok:light-dark(#127a5f,#52e0b5);--warn:light-dark(#b0530c,#ffb46b);
+--neon:#36f0d0;--deep:#061a22}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--sky2);overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---- scenario stile reel: cielo, luna, colline, erba ---- */
+.scene{position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,var(--sky1),var(--sky2) 60%);overflow:hidden}
+.scene .moon{position:absolute;left:46%;top:7%;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8e6,#f1dcb0 60%,#e2c48c);box-shadow:0 0 60px 16px rgba(255,236,200,.45)}
+.scene svg{position:absolute;left:0;right:0;width:100%;top:120px;height:160px}
+
+header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 8px;max-width:1400px;margin:auto}
+.mascot{width:58px;height:58px;flex:none;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.bubble{background:var(--panel);border-radius:18px 18px 18px 4px;padding:8px 14px;box-shadow:0 6px 20px rgba(10,20,50,.15);max-width:460px}
+.bubble b{display:block;font-size:18px}.bubble span{color:var(--mute);font-size:14px}
+.hud{margin-left:auto;display:flex;gap:8px}
+.chip{background:var(--panel);border-radius:16px;padding:8px 14px;box-shadow:0 6px 20px rgba(10,20,50,.12);display:flex;align-items:center;gap:8px;border:0;min-height:48px}
+.clock{font-size:30px;font-weight:600;line-height:1}
+.wx b{font-size:20px}.wx small{display:block;color:var(--mute);font-size:12px;line-height:1}
+@media(max-width:640px){.bubble span{display:none}.clock{font-size:22px}.mascot{width:44px;height:44px}.wx small{display:none}}
+
+nav{display:flex;gap:6px;justify-content:center;padding:4px 12px 10px;overflow-x:auto}
+@media(max-width:700px){nav{justify-content:flex-start}nav button{flex:none}}
+.wx b{white-space:nowrap}
+nav button{display:flex;align-items:center;gap:6px;border:0;background:var(--panel);border-radius:99px;padding:9px 16px;min-height:44px;box-shadow:0 3px 10px rgba(10,20,50,.1);font-size:15px}
+nav button svg{width:18px;height:18px}
+nav button[aria-selected=true]{background:var(--acc);color:var(--accInk)}
+main{max-width:1400px;margin:auto;padding:0 12px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px;grid-template-columns:minmax(0,360px) minmax(0,1fr)}
+main>section{display:none;background:var(--panel);border-radius:24px;padding:16px;box-shadow:0 10px 30px rgba(10,20,50,.15);backdrop-filter:blur(10px)}
+main>section.on{display:block}
+@media(min-width:960px){main>#look{display:block}main>section.on:not(#look){grid-column:2}nav .ncam{display:none}}
+@media(max-width:959px){main{grid-template-columns:minmax(0,1fr)}}
+h2{margin:0;font-size:19px;display:flex;align-items:center;gap:8px}
+h2 svg{width:20px;height:20px}
+.mute{color:var(--mute);font-size:14px}
+.btn{border:0;border-radius:14px;padding:12px 16px;min-height:46px;font-weight:600}
+.btn.p{background:var(--acc);color:var(--accInk)}
+.btn.s{background:var(--panel2);border:1px solid var(--line)}
+input,select{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px;font-size:16px;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;transition:.3s;background:var(--ink);color:var(--panel2);padding:12px 18px;border-radius:14px;z-index:90;pointer-events:none}
+.toast.on{transform:translate(-50%,0);opacity:1}
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <div class="moon"></div>
+  <svg viewBox="0 0 1200 160" preserveAspectRatio="none"><path d="M0 90 120 60 260 85 380 50 520 80 700 40 860 75 1000 55 1200 80V160H0z" fill="var(--hill)" opacity=".55"/><path d="M0 120q60-14 120-4t140-10 160 8 180-12 200 10 200-8 200 6V160H0z" fill="var(--grass)"/></svg>
+</div>
+
+<header>
+  <svg class="mascot" viewBox="0 0 64 64" aria-label="Mascotte">
+    <path d="M32 14c0-5 7-5 7-10" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M6 44 32 18l26 26z" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="32" cy="40" r="17" fill="#f6efe4"/><circle cx="32" cy="40" r="17" fill="none" stroke="var(--acc)" stroke-width="1.5"/>
+    <circle cx="26" cy="38" r="2.6" fill="#18243f"/><circle cx="38" cy="38" r="2.6" fill="#18243f"/>
+    <path d="M27 45q5 4 10 0" fill="none" stroke="#18243f" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="21" cy="44" r="2.5" fill="#ff9cb8" opacity=".7"/><circle cx="43" cy="44" r="2.5" fill="#ff9cb8" opacity=".7"/>
+  </svg>
+  <div class="bubble"><b id="greet">Ciao</b><span id="tip">Carico il tuo armadio…</span></div>
+  <div class="hud">
+    <div class="chip clock" id="clock">--:--</div>
+    <button class="chip wx" id="wxBtn" aria-label="Meteo"><span id="wxIco"></span><span><b id="wxT">--</b><small id="wxC">meteo</small></span></button>
+  </div>
+</header>
+
+<nav role="tablist" id="tabs">
+  <button class="ncam" data-t="look" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Camerino</button>
+  <button data-t="closet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6a2 2 0 1 1 2 2c-1 0-2 1-2 2l9 6H3l9-6"/></svg>Armadio</button>
+  <button data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg>Digitalizza</button>
+  <button data-t="saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Look salvati</button>
+  <button data-t="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Impostazioni</button>
+</nav>
+
+<main>
+<!-- ================= CAMERINO ================= -->
+<style>
+.stageWrap{position:relative;margin:10px auto 4px;max-width:300px}
+.stage{position:relative;height:540px;touch-action:pan-y;border-radius:18px;background:linear-gradient(180deg,var(--panel2),color-mix(in srgb,var(--panel2) 70%,var(--sky2)));overflow:hidden}
+.stage::after{content:"";position:absolute;left:20%;right:20%;bottom:8px;height:18px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.25),transparent)}
+.slot{position:absolute;left:50%;transform:translateX(-50%);display:flex;justify-content:center;transition:transform .28s ease,opacity .28s ease;cursor:grab}
+.slot img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(0,0,0,.25));pointer-events:none;user-select:none}
+.slot.outL{transform:translateX(-170%);opacity:0}.slot.outR{transform:translateX(70%);opacity:0}
+.s-hat{top:6px;width:96px;height:78px;align-items:flex-end;z-index:7}
+.s-neck{top:86px;width:120px;height:110px;align-items:flex-start;z-index:6}
+.s-top{top:92px;width:200px;height:190px;align-items:flex-start;z-index:3}
+.s-outer{top:84px;width:240px;height:270px;align-items:flex-start;z-index:5}
+.s-bottom{top:262px;width:150px;height:210px;align-items:flex-start;z-index:2}
+.s-shoes{top:458px;width:170px;height:70px;align-items:flex-end;z-index:4}
+.slot .ph{width:100%;height:100%;border:2px dashed var(--line);border-radius:14px;display:grid;place-items:center;color:var(--mute);font-size:13px}
+.ind{position:absolute;right:8px;top:8px;z-index:10;font-size:13px;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);opacity:0;transition:opacity .3s}
+.ind.show{opacity:1}
+.dots i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--mute);margin:0 2px;opacity:.4}.dots i.on{opacity:1;background:var(--acc)}
+.warn{display:flex;gap:8px;font-size:15px;color:var(--warn);min-height:22px;margin:4px 0 10px}
+.coach{position:absolute;inset:0;z-index:20;display:grid;place-items:center;text-align:center;background:color-mix(in srgb,var(--panel) 88%,transparent);padding:24px;border-radius:18px}
+.hand{width:54px;animation:swipe 1.6s ease-in-out infinite}
+@keyframes swipe{0%,100%{transform:translateX(-26px) rotate(-8deg)}50%{transform:translateX(26px) rotate(8deg)}}
+.lookForm{display:grid;gap:8px}
+</style>
+<section id="look" class="on">
+  <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Camerino</h2>
+  <div class="stageWrap">
+    <div class="stage" id="stage"><div class="ind" id="ind"></div></div>
+  </div>
+  <div class="warn" id="warn" aria-live="polite"></div>
+  <div class="lookForm">
+    <input id="lookName" placeholder="Nome del look" aria-label="Nome del look">
+    <input id="lookTags" placeholder="Occasioni, separate da virgola" aria-label="Occasioni">
+    <button class="btn p" id="save">♡ Salva look</button>
+    <button class="btn s" id="suggest">✦ Suggerisci outfit</button>
+  </div>
+</section>
+
+<!-- ================= ARMADIO ================= -->
+<style>
+.clHead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.seg{display:flex;gap:4px;background:var(--panel2);border-radius:99px;padding:3px}
+.seg button{border:0;background:none;border-radius:99px;padding:6px 12px;min-height:36px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
+.clBody{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;margin-top:12px}
+@media(max-width:700px){.clBody{grid-template-columns:minmax(0,1fr)}.cats{flex-direction:row!important;overflow-x:auto}.cats button{white-space:nowrap}}
+.cats{display:flex;flex-direction:column;gap:2px}
+.cats button{display:flex;justify-content:space-between;gap:8px;border:0;background:none;text-align:left;border-radius:12px;padding:9px 12px;min-height:42px;font-size:15px}
+.cats button span{color:var(--mute);font-size:13px}
+.cats button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}.cats button[aria-pressed=true] span{color:inherit}
+.rack{position:relative}
+.bar{height:9px;border-radius:6px;background:linear-gradient(180deg,#f2f4f8,#9aa2b4 55%,#646b7d);box-shadow:0 3px 6px rgba(0,0,0,.25)}
+.hangers{display:flex;gap:2px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 2px 10px;margin-top:-5px;min-height:250px}
+.hg{flex:none;width:132px;scroll-snap-align:start;border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:sway 5s ease-in-out infinite;animation-delay:calc(var(--i) * -.7s)}
+@keyframes sway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+.hg.new{animation:hang .8s cubic-bezier(.2,1.4,.4,1)}
+@keyframes hang{from{transform:translateY(-120px) rotate(10deg);opacity:0}}
+.hook{width:44px;height:30px;flex:none}
+.hg .gar{width:122px;height:170px;margin-top:-4px;display:flex;justify-content:center;align-items:flex-start;position:relative}
+.hg .gar img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 10px 10px rgba(0,0,0,.28))}
+.hg.worn .tag{background:var(--acc);color:var(--accInk)}
+.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--panel2);margin-top:6px;max-width:126px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.busy{position:absolute;inset:0;border-radius:12px;background:linear-gradient(180deg,transparent,rgba(54,240,208,.35),transparent) 0 0/100% 40% no-repeat,var(--deep);animation:scanbg 1.4s linear infinite;display:grid;place-items:center;color:var(--neon);font-size:12px;text-align:center;padding:6px}
+@keyframes scanbg{from{background-position:0 -40%}to{background-position:0 140%}}
+.empty{padding:40px 12px;text-align:center;color:var(--mute)}
+.railNav{display:flex;gap:6px}.railNav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel2)}
+</style>
+<section id="closet">
+  <div class="clHead">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6a2 2 0 1 1 2 2c-1 0-2 1-2 2l9 6H3l9-6"/></svg>Armadio</h2>
+    <div class="seg" id="season"><button data-s="inverno" aria-pressed="false">Inverno</button><button data-s="estate" aria-pressed="false">Estate</button><button data-s="tutto" aria-pressed="true">Tutto</button></div>
+    <div class="railNav"><button id="prev" aria-label="Precedenti">‹</button><button id="next" aria-label="Successivi">›</button></div>
+  </div>
+  <div class="clBody">
+    <div class="cats" id="cats"></div>
+    <div class="rack"><div class="bar"></div><div class="hangers" id="hangers"></div>
+      <p class="mute" style="margin:4px 0 0">Tocca un capo per indossarlo · tienilo premuto per vederlo in 3D e modificarlo</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DIGITALIZZA (atelier neon) ================= -->
+<style>
+#scan{background:radial-gradient(80% 60% at 50% 0%,#0c3a44,#06141c);color:#d8fff6;--line:rgba(54,240,208,.25)}
+#scan h2{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;font-size:22px;color:#fff}
+#scan .mute{color:#8fd9c8}
+.term{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#8fd9c8;margin:2px 0 12px}
+.srcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.src{border:1px solid var(--line);background:rgba(54,240,208,.06);border-radius:16px;padding:14px;text-align:left;color:#e8fffa;min-height:92px}
+.src b{display:block;font-size:16px}.src span{font-size:13px;color:#8fd9c8}
+.src svg{width:26px;height:26px;color:var(--neon);margin-bottom:6px}
+.src[disabled]{opacity:.45}
+.frame{position:relative;margin:14px auto 0;max-width:520px;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:#03161c;display:grid;place-items:center}
+.frame::before,.frame::after{content:"";position:absolute;width:38px;height:38px;border:3px solid var(--neon);z-index:3}
+.frame::before{left:10px;top:10px;border-right:0;border-bottom:0}.frame::after{right:10px;bottom:10px;border-left:0;border-top:0}
+.frame video,.frame img.pv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.frame video{object-fit:cover}
+.guide{position:absolute;inset:12%;z-index:2;pointer-events:none;opacity:.8}
+.guide path{fill:rgba(54,240,208,.10);stroke:var(--neon);stroke-width:.8;stroke-dasharray:3 2}
+.idle{text-align:center;padding:20px;z-index:1}
+.idle svg{width:150px;color:var(--neon);filter:drop-shadow(0 0 14px rgba(54,240,208,.6))}
+.idle b{display:block;font-family:ui-monospace,Menlo,monospace;font-size:20px;color:#fff;margin-top:8px}
+.scanline{position:absolute;left:0;right:0;height:3px;background:var(--neon);box-shadow:0 0 18px 5px var(--neon);z-index:4;animation:sl 1.6s linear infinite}
+@keyframes sl{from{top:0}to{top:100%}}
+.shutter{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.shut{width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:var(--neon);box-shadow:0 0 20px rgba(54,240,208,.6)}
+.neonBtn{border:1px solid var(--neon);background:transparent;color:var(--neon);border-radius:14px;padding:12px 16px;min-height:46px;font-weight:600}
+.neonBtn.f{background:var(--neon);color:#04221c}
+.kinds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.kinds button{border:1px solid var(--line);background:none;color:#d8fff6;border-radius:99px;padding:7px 12px;min-height:40px;font-size:14px}
+.kinds button[aria-pressed=true]{background:var(--neon);color:#04221c;border-color:transparent}
+#scan input,#scan select{background:#04161c;border-color:var(--line);color:#e8fffa}
+.stepbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:0;list-style:none;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.stepbar li{padding:4px 10px;border:1px solid var(--line);border-radius:99px;color:#8fd9c8}
+.stepbar li.on{background:var(--neon);color:#04221c;border-color:transparent}
+#capPanel,#detPanel{display:none}
+</style>
+<section id="scan">
+  <h2>ATELIER</h2>
+  <p class="term">&gt; terminale di digitalizzazione: fotografa un capo, tolgo lo sfondo, lo appendo nell'armadio.</p>
+  <ol class="stepbar" id="steps"><li class="on">01 cattura</li><li>02 retro (facoltativo)</li><li>03 dettagli</li><li>04 ritaglio e gruccia</li></ol>
+
+  <div id="srcPanel">
+    <div class="srcs">
+      <button class="src" id="srcLive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></svg><b>Scansione live</b><span id="liveNote">Sagoma guida, scatto con telecomando o tasto volume</span></button>
+      <label class="src" for="fCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="4"/></svg><b>Scatta una foto</b><span>Apre la fotocamera del dispositivo</span></label>
+      <label class="src" for="fGal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg><b>Dalla galleria</b><span>Anche più foto insieme, una per capo</span></label>
+    </div>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fGal" accept="image/*" multiple hidden>
+    <div class="frame" style="max-width:340px"><div class="idle">
+      <svg viewBox="0 0 100 90"><path d="M36 6 50 14 64 6l20 8 14 22-14 8-6-8v46H22V36l-6 8-14-8 14-22z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M22 30h56M22 46h56M22 62h56M22 78h56M36 6v84M50 14v76M64 6v84" stroke="currentColor" stroke-width=".5" opacity=".5"/></svg>
+      <b>DROP IMAGE</b><span class="mute">JPG · PNG · WEBP · HEIC dal telefono</span></div></div>
+  </div>
+
+  <div id="capPanel">
+    <div class="kinds" id="guideKinds"></div>
+    <div class="frame" id="liveFrame"><video id="vid" playsinline muted autoplay></video><svg class="guide" id="guide" viewBox="0 0 100 100"></svg></div>
+    <div class="shutter"><button class="neonBtn" id="capCancel">Annulla</button><button class="shut" id="shoot" aria-label="Scatta"></button><button class="neonBtn" id="capFlip">Cambia fotocamera</button></div>
+    <p class="mute" style="text-align:center">Appoggia il capo steso o appeso, su uno sfondo il più possibile uniforme. Tasto volume o telecomando Bluetooth = scatto.</p>
+  </div>
+
+  <div id="detPanel">
+    <div class="frame" id="pvFrame"><img class="pv" id="pv" alt="Anteprima"></div>
+    <div class="shutter" id="backRow"><button class="neonBtn" id="addBack">+ Aggiungi il retro (per il 3D)</button><span class="mute" id="backOk"></span></div>
+    <div class="kinds" id="kinds"></div>
+    <div class="row">
+      <input id="itName" placeholder="Nome del capo (es. Cappotto cammello)" aria-label="Nome del capo">
+      <select id="itSeason" aria-label="Stagione"><option value="tutto">Tutto l'anno</option><option value="inverno">Inverno</option><option value="estate">Estate</option></select>
+    </div>
+    <div class="shutter"><button class="neonBtn" id="detCancel">Annulla</button><button class="neonBtn f" id="hang">Ritaglia e appendi nell'armadio</button></div>
+  </div>
+  <p class="term" id="engineInfo"></p>
+</section>
+
+<!-- ================= LOOK SALVATI ================= -->
+<style>
+.looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:12px}
+.lk{border:1px solid var(--line);border-radius:16px;padding:8px;background:var(--panel2);text-align:left;position:relative}
+.mini{height:200px;overflow:hidden;position:relative}
+.mini .stage{transform:scale(.37);transform-origin:0 0;width:300px;position:absolute;left:calc(50% - 55px);background:none}
+.mini .stage::after{display:none}
+.lk b{display:block;font-size:15px}.lk small{color:var(--mute)}
+.lk .x{position:absolute;right:6px;top:6px;border:0;background:var(--panel);border-radius:50%;width:32px;height:32px}
+</style>
+<section id="saved">
+  <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"/></svg>Look salvati</h2>
+  <div class="looks" id="looks"></div>
+</section>
+
+<!-- ================= IMPOSTAZIONI ================= -->
+<style>
+.set{display:grid;gap:14px;margin-top:12px;max-width:620px}
+.set .line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
+</style>
+<section id="settings">
+  <h2>Impostazioni</h2>
+  <div class="set">
+    <div class="line"><span>Tema</span><div class="seg" id="theme"><button data-v="auto">Aurora (automatico)</button><button data-v="light">Giorno</button><button data-v="dark">Notte</button></div></div>
+    <div class="line"><span>Contatore nel camerino</span><div class="seg" id="indMode"><button data-v="num">4 di 8</button><button data-v="dot">• • •</button></div></div>
+    <div class="line"><span>Scegli nel camerino tra</span><div class="seg" id="poolMode"><button data-v="all">Tutti i capi</button><button data-v="fav">Solo preferiti</button></div></div>
+    <div class="line"><span>Guida dello swipe</span><button class="btn s" id="reCoach">Mostrala di nuovo</button></div>
+    <div class="line"><span>Motore di digitalizzazione</span><span class="mute" id="engDesc"></span></div>
+    <p class="mute">Entità meteo, motore e computer esterno si cambiano dalla scheda Configurazione dell'add-on in Home Assistant.</p>
+  </div>
+</section>
+</main>
+
+<!-- ================= SCHEDA CAPO 3D ================= -->
+<style>
+.sheet{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:rgba(5,10,25,.55);padding:16px}
+.sheet.on{display:grid}
+.sheet>div{background:var(--panel2);border-radius:24px;padding:16px;width:min(440px,100%);max-height:94vh;overflow:auto}
+.viewer{perspective:900px;height:340px;display:grid;place-items:center;touch-action:none;cursor:grab;margin:6px 0 10px}
+.card3d{position:relative;width:240px;height:320px;transform-style:preserve-3d;transition:transform .15s ease-out}
+.card3d .face{position:absolute;inset:0;backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.card3d .face img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 18px 18px rgba(0,0,0,.35))}
+.card3d .back{transform:rotateY(180deg)}
+.card3d .back.mirror img{transform:scaleX(-1);filter:brightness(.82) drop-shadow(0 18px 18px rgba(0,0,0,.35))}
+.shine{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--lx,30%) var(--ly,20%),rgba(255,255,255,.35),transparent 45%);mix-blend-mode:soft-light}
+.floor{width:200px;height:20px;margin:-14px auto 0;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.3),transparent)}
+</style>
+<div class="sheet" id="sheet"><div>
+  <h2 id="shTitle">Capo</h2>
+  <div class="viewer" id="viewer"><div class="card3d" id="card"><div class="face front"><img id="shFront" alt=""></div><div class="face back" id="shBackFace"><img id="shBack" alt=""></div><div class="shine"></div></div></div>
+  <div class="floor"></div>
+  <p class="mute" style="text-align:center">Trascina per ruotare il capo</p>
+  <div class="row" style="margin-bottom:8px"><input id="shName" aria-label="Nome"><select id="shKind" aria-label="Tipo"></select></div>
+  <div class="row" style="margin-bottom:8px"><select id="shSeason" aria-label="Stagione"><option value="tutto">Tutto l'anno</option><option value="inverno">Inverno</option><option value="estate">Estate</option></select><button class="btn s" id="shFav">☆ Preferito</button></div>
+  <div class="row"><label class="btn s" for="shBackFile" style="text-align:center">Aggiungi o rifai il retro</label><input type="file" id="shBackFile" accept="image/*" capture="environment" hidden><button class="btn s" id="shDel" style="color:var(--warn)">Elimina</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn s" id="shClose">Chiudi</button><button class="btn p" id="shSave">Salva</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const api=async(p,o={})=>{const r=await fetch('api/'+p,o);if(!r.ok)throw new Error(r.status);return r.json()};
+const jpost=(p,b,m='POST')=>api(p,{method:m,headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)};
+
+const KIND={cappotto:['Cappotto','outer',5],giacca:['Giacca','outer',3],giubbotto:['Giubbotto','outer',4],felpa:['Felpa','top',2],maglione:['Maglione','top',2.5],tshirt:['T-shirt','top',.5],camicia:['Camicia','top',1],polo:['Polo','top',.7],pantaloni:['Pantaloni','bottom',1.5],jeans:['Jeans','bottom',1.5],bermuda:['Bermuda','bottom',0],gonna:['Gonna','bottom',.5],sneakers:['Sneakers','shoes',0],stivali:['Stivali','shoes',1],scarpe:['Scarpe basse','shoes',.3],berretto:['Berretto','hat',1],cappello:['Cappello','hat',.3],sciarpa:['Sciarpa','neck',1],borsa:['Borsa','acc',0],occhiali:['Occhiali','acc',0],orologio:['Orologio','acc',0],cintura:['Cintura','acc',0]};
+const CATS=[['tutti','Tutti'],['capispalla','Capispalla'],['maglie','Maglie e camicie'],['felpe','Felpe'],['pantaloni','Pantaloni'],['scarpe','Scarpe'],['accessori','Accessori']];
+const SLOTS=['hat','neck','outer','top','bottom','shoes'],OPTIONAL=['hat','neck','outer'];
+const SLOTNAME={hat:'Testa',neck:'Collo',outer:'Capospalla',top:'Sopra',bottom:'Sotto',shoes:'Scarpe'};
+
+let items=[],looks=[],look={},ctx={},cat='tutti',season='tutto';
+let prefs={theme:'auto',ind:'num',pool:'all',coach:false};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem('dl_prefs')||'{}'))}catch(e){}
+const savePrefs=()=>{try{localStorage.setItem('dl_prefs',JSON.stringify(prefs))}catch(e){};jpost('prefs',prefs,'PUT').catch(()=>{})};
+const get=id=>items.find(i=>i.id===id);
+const src=(it,side='front',thumb=true)=>{const f=it[side];return f?'img/'+(thumb?f.replace('.png','_t.webp'):f):''};
+const ready=i=>i.status==='ready'&&i.front;
+
+/* ---------- tema ---------- */
+function applyTheme(){if(prefs.theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.dataset.theme=prefs.theme}
+function segSet(id,v){$$(id+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+
+/* ---------- caricamento ---------- */
+async function load(){
+  [items,looks]=await Promise.all([api('items'),api('looks')]).catch(()=>[[],[]]);
+  try{const p=await api('prefs');Object.assign(prefs,p)}catch(e){}
+  applyTheme();
+  for(const s of SLOTS){if(look[s]===undefined||(look[s]&&!get(look[s]))){const p=pool(s).filter(Boolean);look[s]=OPTIONAL.includes(s)?null:(p[0]||null)}}
+  renderAll();
+  if(items.some(i=>i.status!=='ready'&&!String(i.status).startsWith('errore')))setTimeout(load,2500);
+}
+async function loadCtx(){
+  try{ctx=await api('context')}catch(e){ctx={}}
+  const w=ctx.weather;
+  $('#wxT').textContent=w&&w.temp!=null?Math.round(w.temp)+'°':'--';
+  $('#wxC').textContent=w?COND[w.condition]||w.condition:'meteo non collegato';
+  $('#wxIco').innerHTML=wxIcon(w&&w.condition);
+  const e=ctx.engine||{};const desc=e.mode==='remote'?`computer esterno (${e.remote})`:e.mode==='quality'?`alta qualità · ${e.model}`:e.mode?`leggero · ${e.model}`:'';
+  $('#engineInfo').textContent=desc?`> motore: ${desc} · ${e.cpus||'?'} core · ${e.ram_gb||'?'} GB`:'';
+  $('#engDesc').textContent=desc;
+  greet();checkWx();
+}
+const COND={'clear-night':'sereno','cloudy':'nuvoloso','fog':'nebbia','hail':'grandine','lightning':'temporale','lightning-rainy':'temporale','partlycloudy':'poco nuvoloso','pouring':'pioggia forte','rainy':'pioggia','snowy':'neve','snowy-rainy':'nevischio','sunny':'sole','windy':'vento','windy-variant':'vento'};
+const RAINY=c=>/rain|pour|lightning|snow|hail/.test(c||'');
+function wxIcon(c){const r=RAINY(c);return `<svg width="32" height="32" viewBox="0 0 40 40"><path d="M10 6c0 4 3 3 3 6" stroke="var(--acc)" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M4 22 13 13l9 9" stroke="var(--acc)" stroke-width="2" fill="none" stroke-linejoin="round"/>${/sun|clear/.test(c||'')?'<circle cx="28" cy="16" r="7" fill="#f5b941"/>':'<path d="M16 30h16a5 5 0 0 0 0-10 8 8 0 0 0-15 1 4.5 4.5 0 0 0-1 9z" fill="var(--mute)"/>'}${r?'<path d="M19 33l-1.5 4M25 33l-1.5 4M31 33l-1.5 4" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round"/>':''}</svg>`}
+function greet(){
+  const h=new Date().getHours(),n=(ctx.user||'').split(' ')[0];
+  $('#greet').textContent=(h<12?'Buongiorno':h<18?'Buon pomeriggio':'Buonasera')+(n?', '+n:'');
+  const w=ctx.weather;let t;
+  if(!items.length)t='Armadio vuoto: inizia da Digitalizza.';
+  else if(w&&RAINY(w.condition))t='Fuori piove: pensiamo a qualcosa che non tema l\'acqua.';
+  else if(w&&w.temp!=null&&w.temp<8)t='Fa freddo: un capospalla caldo è d\'obbligo.';
+  else if(w&&w.temp!=null&&w.temp>25)t='Giornata calda: vai leggero.';
+  else t='Hai '+items.filter(ready).length+' capi pronti. Cosa mettiamo oggi?';
+  $('#tip').textContent=t;
+}
+function tick(){const d=new Date();$('#clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+
+/* ---------- camerino ---------- */
+function pool(slot){
+  let p=items.filter(i=>ready(i)&&KIND[i.kind]&&KIND[i.kind][1]===slot);
+  if(prefs.pool==='fav'){const f=p.filter(i=>i.favorite);if(f.length)p=f}
+  const ids=p.map(i=>i.id);return OPTIONAL.includes(slot)?[null,...ids]:ids;
+}
+function drawStage(el,lk,interactive){
+  el.querySelectorAll('.slot').forEach(n=>n.remove());
+  for(const s of SLOTS){
+    const it=lk[s]&&get(lk[s]);const d=document.createElement('div');d.className='slot s-'+s;d.dataset.slot=s;
+    d.innerHTML=it?`<img src="${src(it,'front',false)}" alt="${esc(it.name)}">`:(interactive&&!OPTIONAL.includes(s)?`<div class="ph">${SLOTNAME[s]}: digitalizza un capo</div>`:'');
+    el.appendChild(d);
+  }
+}
+const stage=$('#stage');
+function renderStage(){
+  drawStage(stage,look,true);
+  stage.querySelectorAll('.slot').forEach(el=>{let x0=null;el.onpointerdown=e=>{x0=e.clientX;el.setPointerCapture(e.pointerId)};el.onpointerup=e=>{if(x0==null)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)>35)cycle(el.dataset.slot,dx<0?1:-1)}});
+  if(!prefs.coach&&items.filter(ready).length>1&&!$('#coach'))stage.insertAdjacentHTML('beforeend',`<div class="coach" id="coach"><div><svg class="hand" viewBox="0 0 48 48"><path d="M18 40V18a3 3 0 0 1 6 0v10l2-1V12a3 3 0 0 1 6 0v15l1 .2V16a3 3 0 0 1 6 0v16c0 6-4 10-10 10h-4c-3 0-5-1-7-3l-8-9a3 3 0 0 1 4-4z" fill="currentColor"/></svg><p>Scorri un capo a destra o a sinistra per cambiarlo.<br>Cambia solo quello, il resto del look resta.</p><button class="btn p" id="coachOk">Ho capito</button></div></div>`);
+  const c=$('#coachOk');if(c)c.onclick=()=>{$('#coach').remove();prefs.coach=true;savePrefs()};
+  checkWx();
+}
+// swipe anche sugli slot vuoti (testa, collo, capospalla)
+stage.addEventListener('pointerdown',e=>{if(e.target===stage)stage._x=e.clientX});
+stage.addEventListener('pointerup',e=>{if(stage._x==null)return;const dx=e.clientX-stage._x;stage._x=null;if(Math.abs(dx)<35)return;const y=e.clientY-stage.getBoundingClientRect().top;cycle(y<84?'hat':y<120?'neck':y<260?'outer':y<455?'bottom':'shoes',dx<0?1:-1)});
+let indT;
+function cycle(slot,dir){
+  const p=pool(slot);if(p.length<2){toast(p.length?'Hai un solo capo per '+SLOTNAME[slot].toLowerCase():'Nessun capo per '+SLOTNAME[slot].toLowerCase());return}
+  let i=p.indexOf(look[slot]);i=(i+dir+p.length)%p.length;
+  const el=stage.querySelector('.s-'+slot);el.classList.add(dir>0?'outL':'outR');
+  setTimeout(()=>{look[slot]=p[i];const it=look[slot]&&get(look[slot]);el.innerHTML=it?`<img src="${src(it,'front',false)}" alt="">`:'';el.style.transition='none';el.classList.remove('outL','outR');el.classList.add(dir>0?'outR':'outL');void el.offsetWidth;el.style.transition='';el.classList.remove('outL','outR');
+    const ind=$('#ind');ind.innerHTML=esc(it?it.name:'Nessuno')+' · '+(prefs.ind==='num'?`${i+1} di ${p.length}`:`<span class="dots">${p.slice(0,9).map((_,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}</span>`);ind.classList.add('show');clearTimeout(indT);indT=setTimeout(()=>ind.classList.remove('show'),1600);
+    checkWx();renderRail()},220);
+}
+const warmth=lk=>Object.values(lk).reduce((s,id)=>{const it=id&&get(id);return s+(it&&KIND[it.kind]?KIND[it.kind][2]:0)},0);
+const need=t=>t<8?9:t<16?5.5:t<24?3:1.5;
+function checkWx(){
+  const w=ctx.weather,el=$('#warn');if(!w||w.temp==null){el.textContent='';return}
+  const t=w.temp,m=[],sum=warmth(look);
+  if(t<12&&!look.outer)m.push(`Fuori ci sono ${Math.round(t)}°: manca un capospalla.`);
+  else if(sum<need(t)-1.5)m.push(`Con ${Math.round(t)}° questo look è un po' leggero.`);
+  if(t>20&&sum>need(t)+4)m.push(`Con ${Math.round(t)}° rischi di avere caldo.`);
+  const sh=look.shoes&&get(look.shoes);if(RAINY(w.condition)&&sh&&sh.kind==='sneakers')m.push('Pioggia: meglio scarpe che non temono l\'acqua.');
+  el.innerHTML=m.length?`<span>⚠</span><span>${m.map(esc).join(' ')}</span>`:'<span style="color:var(--ok)">✓ Look adatto al meteo di adesso.</span>';
+}
+$('#suggest').onclick=()=>{
+  const t=ctx.weather&&ctx.weather.temp!=null?ctx.weather.temp:15,rain=ctx.weather&&RAINY(ctx.weather.condition),ss=t>20?'estate':'inverno';
+  let best=null,bd=1e9;
+  for(let k=0;k<300;k++){const lk={};for(const s of SLOTS){let p=items.filter(i=>ready(i)&&KIND[i.kind]&&KIND[i.kind][1]===s&&(i.season===ss||i.season==='tutto'));if(!p.length)p=items.filter(i=>ready(i)&&KIND[i.kind]&&KIND[i.kind][1]===s);let it=p[Math.random()*p.length|0];if(OPTIONAL.includes(s)&&(Math.random()<.4||t>20))it=null;lk[s]=it?it.id:null}
+    if(t<12&&!lk.outer&&pool('outer').length>1)continue;const sh=lk.shoes&&get(lk.shoes);if(rain&&sh&&sh.kind==='sneakers'&&pool('shoes').some(id=>get(id).kind!=='sneakers'))continue;
+    const d=Math.abs(warmth(lk)-need(t))+(Math.random()*.5);if(d<bd){bd=d;best=lk}}
+  if(best){look=best;renderStage();renderRail();toast('Ecco una proposta per '+Math.round(t)+'°'+(rain?' e pioggia':''))}else toast('Digitalizza qualche capo in più per i suggerimenti');
+};
+$('#save').onclick=async()=>{const name=$('#lookName').value.trim()||'Look del '+new Date().toLocaleDateString('it-IT');try{await jpost('looks',{name,tags:$('#lookTags').value.trim(),slots:look});$('#lookName').value='';$('#lookTags').value='';looks=await api('looks');renderLooks();toast('Look salvato')}catch(e){toast('Non riesco a salvare: '+e.message)}};
+
+/* ---------- armadio ---------- */
+function inSeason(i){return season==='tutto'||i.season===season||i.season==='tutto'}
+function renderCats(){
+  $('#cats').innerHTML=CATS.map(([k,v])=>{const n=items.filter(i=>(k==='tutti'||i.cat===k)&&inSeason(i)).length;return`<button data-c="${k}" aria-pressed="${k===cat}">${v}<span>${n}</span></button>`}).join('');
+}
+let fresh=new Set();
+function renderRail(){
+  const worn=Object.values(look),list=items.filter(i=>(cat==='tutti'||i.cat===cat)&&inSeason(i));
+  $('#hangers').innerHTML=list.length?list.map((i,n)=>`<button class="hg${worn.includes(i.id)?' worn':''}${fresh.has(i.id)?' new':''}" style="--i:${n}" data-id="${i.id}" aria-label="${esc(i.name)}"><svg class="hook" viewBox="0 0 44 30"><path d="M22 11c0-6 7-6 7-10" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linecap="round"/><path d="M2 29 22 11l20 18" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linejoin="round"/></svg><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>tienimi premuto':'scansione…<br>'+esc(i.status)}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join(''):`<div class="empty">${items.length?'Nessun capo qui per questa stagione.':'L\'armadio è vuoto.<br>Vai su <b>Digitalizza</b> e fotografa il primo capo.'}</div>`;
+  fresh.clear();
+}
+$('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;renderCats();renderRail()};
+$('#season').onclick=e=>{const b=e.target.closest('button');if(!b)return;season=b.dataset.s;$$('#season button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderCats();renderRail()};
+const hs=$('#hangers');$('#prev').onclick=()=>hs.scrollBy({left:-hs.clientWidth*.8,behavior:'smooth'});$('#next').onclick=()=>hs.scrollBy({left:hs.clientWidth*.8,behavior:'smooth'});
+let lp;
+hs.addEventListener('pointerdown',e=>{const b=e.target.closest('.hg');if(!b)return;lp=setTimeout(()=>{lp='done';openSheet(b.dataset.id)},550)});
+hs.addEventListener('pointerup',e=>{const b=e.target.closest('.hg');if(lp==='done'){lp=null;return}clearTimeout(lp);lp=null;if(!b)return;const it=get(b.dataset.id);if(!ready(it)){openSheet(it.id);return}const s=KIND[it.kind][1];if(s==='acc'){openSheet(it.id);return}look[s]=it.id;renderStage();renderRail();toast(it.name+' nel camerino');if(innerWidth<960)go('look')});
+hs.addEventListener('pointercancel',()=>{clearTimeout(lp);lp=null});
+hs.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- scheda capo 3D ---------- */
+let cur=null,rot=0,tilt=0;
+$('#shKind').innerHTML=Object.entries(KIND).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+function openSheet(id){
+  cur=get(id);if(!cur)return;rot=0;tilt=0;
+  $('#shTitle').textContent=cur.name;$('#shName').value=cur.name;$('#shKind').value=cur.kind;$('#shSeason').value=cur.season;
+  $('#shFav').textContent=cur.favorite?'★ Preferito':'☆ Preferito';
+  const f=cur.front?'img/'+cur.front:'img/'+cur.original;$('#shFront').src=f;
+  $('#shBack').src=cur.back?'img/'+cur.back:f;$('#shBackFace').classList.toggle('mirror',!cur.back);
+  spin();$('#sheet').classList.add('on');
+}
+function spin(){$('#card').style.transform=`rotateX(${tilt}deg) rotateY(${rot}deg)`;const v=$('#viewer');v.style.setProperty('--lx',50+Math.sin(rot*Math.PI/180)*40+'%')}
+{let x0=null,y0=null,r0=0,t0=0;const v=$('#viewer');
+v.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;r0=rot;t0=tilt;v.setPointerCapture(e.pointerId)};
+v.onpointermove=e=>{if(x0==null)return;rot=r0+(e.clientX-x0)*.6;tilt=Math.max(-18,Math.min(18,t0-(e.clientY-y0)*.2));spin()};
+v.onpointerup=()=>{x0=null}}
+$('#shClose').onclick=()=>$('#sheet').classList.remove('on');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('on')};
+$('#shFav').onclick=()=>{cur.favorite=cur.favorite?0:1;$('#shFav').textContent=cur.favorite?'★ Preferito':'☆ Preferito'};
+$('#shSave').onclick=async()=>{await jpost('items/'+cur.id,{name:$('#shName').value.trim()||cur.name,kind:$('#shKind').value,season:$('#shSeason').value,favorite:cur.favorite},'PATCH');$('#sheet').classList.remove('on');await load();toast('Capo aggiornato')};
+$('#shDel').onclick=async()=>{if($('#shDel').dataset.sure!=='1'){$('#shDel').dataset.sure='1';$('#shDel').textContent='Tocca di nuovo per eliminare';setTimeout(()=>{$('#shDel').dataset.sure='';$('#shDel').textContent='Elimina'},3000);return}await api('items/'+cur.id,{method:'DELETE'});for(const s in look)if(look[s]===cur.id)look[s]=null;$('#sheet').classList.remove('on');await load();toast('Capo eliminato')};
+$('#shBackFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append('photo',f);await api('items/'+cur.id+'/back',{method:'POST',body:fd});e.target.value='';$('#sheet').classList.remove('on');toast('Retro in elaborazione');load()};
+
+/* ---------- digitalizza ---------- */
+const GUIDES={top:'M30 8 50 16 70 8l18 8 10 20-12 6-6-8v62H30V34l-6 8-12-6 10-20z',outer:'M32 4 50 14 68 4l18 8 10 24 2 60H84l-4-50v54H20V50l-4 50H2l2-60 10-24z',bottom:'M26 4h48l4 92H56L50 34l-6 62H22z',shoes:'M6 60q0-14 14-16l12-8q8 10 18 12v14q0 4-4 4H10q-4 0-4-4zM52 60q0-14 14-16l12-8q8 10 18 12v14q0 4-4 4H56q-4 0-4-4z',hat:'M18 64q0-44 32-44t32 44zM12 60h76v12H12z',neck:'M16 20q34 20 68 0v16q-34 18-68 0zM56 34h16v56H56z',acc:'M30 40q0-24 20-24t20 24M18 38h64v50H18z'};
+let shot={front:null,back:null},side='front',stream=null,facing='environment',kindSel='tshirt';
+function step(n){$$('#steps li').forEach((li,i)=>li.classList.toggle('on',i<n))}
+function panel(p){['srcPanel','capPanel','detPanel'].forEach(id=>$('#'+id).style.display=id===p?'block':'none')}
+function kindsHtml(){return Object.entries(KIND).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===kindSel}">${v[0]}</button>`).join('')}
+function renderKinds(){$('#kinds').innerHTML=kindsHtml();$('#guideKinds').innerHTML=kindsHtml();$('#guide').innerHTML=`<path d="${GUIDES[KIND[kindSel][1]]}"/>`}
+['#kinds','#guideKinds'].forEach(id=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;kindSel=b.dataset.k;renderKinds();if(!$('#itName').value||$('#itName').dataset.auto){$('#itName').value=KIND[kindSel][0];$('#itName').dataset.auto='1'}});
+$('#itName').oninput=()=>delete $('#itName').dataset.auto;
+const Kiosk=window.CasaKiosk&&typeof window.CasaKiosk.capture==='function'?window.CasaKiosk:null;
+const liveOk=!!Kiosk||(window.isSecureContext&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
+if(Kiosk)$('#liveNote').textContent='Tramite Casa Kiosk: fotocamera piena, sagoma, telecomando';
+else if(!liveOk){$('#srcLive').disabled=true;$('#liveNote').textContent='Serve Casa Kiosk o Home Assistant aperto in https. Usa "Scatta una foto".'}
+// risposta di Casa Kiosk (vedi KIOSK-BRIDGE.md)
+window.dresscodeOnCapture=(b64,info)=>{if(!b64)return;fetch('data:image/jpeg;base64,'+b64).then(r=>r.blob()).then(gotPhoto)};
+async function startLive(){
+  if(Kiosk){Kiosk.capture(JSON.stringify({mode:'garment',side,guide:KIND[kindSel][1],guidePath:GUIDES[KIND[kindSel][1]]}));return}
+  panel('capPanel');renderKinds();
+  try{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:2560},height:{ideal:1440}},audio:false});$('#vid').srcObject=stream}
+  catch(e){toast('Fotocamera non disponibile: '+e.name);stopLive();panel(shot.front?'detPanel':'srcPanel')}
+}
+function stopLive(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+$('#srcLive').onclick=()=>{side='front';startLive()};
+$('#capFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';startLive()};
+$('#capCancel').onclick=()=>{stopLive();panel(shot.front?'detPanel':'srcPanel')};
+$('#shoot').onclick=()=>{const v=$('#vid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>{stopLive();gotPhoto(b)},'image/jpeg',.93)};
+document.addEventListener('keydown',e=>{if(stream&&['AudioVolumeUp','AudioVolumeDown','Enter',' ','MediaPlayPause'].includes(e.key)){e.preventDefault();$('#shoot').click()}});
+function gotPhoto(blob){
+  shot[side]=blob;
+  if(side==='front'){$('#pv').src=URL.createObjectURL(blob);step(2);renderKinds();if(!$('#itName').value){$('#itName').value=KIND[kindSel][0];$('#itName').dataset.auto='1'}}
+  else{$('#backOk').textContent='✓ retro acquisito';step(3)}
+  panel('detPanel');
+}
+$('#fCam').onchange=e=>{const f=e.target.files[0];if(f)gotPhoto(f);e.target.value=''};
+$('#fGal').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length===1){side='front';gotPhoto(fs[0]);return}
+  // più foto: una per capo, tipo da sistemare dopo nella scheda del capo
+  for(const f of fs){const fd=new FormData();fd.append('photo',f);fd.append('name','Nuovo capo');fd.append('kind','tshirt');await api('items',{method:'POST',body:fd})}
+  toast(fs.length+' foto in coda: sistemale poi tenendo premuto il capo');go('closet');load()};
+$('#addBack').onclick=()=>{side='back';if(liveOk)startLive();else $('#fCam').click()};
+$('#detCancel').onclick=resetScan;
+function resetScan(){shot={front:null,back:null};side='front';$('#backOk').textContent='';$('#itName').value='';step(1);panel('srcPanel')}
+$('#hang').onclick=async()=>{
+  if(!shot.front)return;$('#hang').disabled=true;step(4);
+  $('#pvFrame').insertAdjacentHTML('beforeend','<div class="scanline" id="sl"></div>');
+  try{const fd=new FormData();fd.append('photo',shot.front,'fronte.jpg');fd.append('name',$('#itName').value.trim()||KIND[kindSel][0]);fd.append('kind',kindSel);fd.append('season',$('#itSeason').value);
+    const r=await api('items',{method:'POST',body:fd});
+    if(shot.back){const fb=new FormData();fb.append('photo',shot.back,'retro.jpg');await api('items/'+r.id+'/back',{method:'POST',body:fb})}
+    fresh.add(r.id);toast(r.position>1?`In coda (${r.position}): lo appendo appena pronto`:'Lo sto ritagliando e appendendo…');
+    resetScan();go('closet');load();
+  }catch(e){toast('Caricamento non riuscito: '+e.message)}
+  finally{$('#hang').disabled=false;const s=$('#sl');if(s)s.remove()}
+};
+// trascinamento foto sul PC
+$('#srcPanel').addEventListener('dragover',e=>e.preventDefault());
+$('#srcPanel').addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){side='front';gotPhoto(f)}});
+
+/* ---------- look salvati ---------- */
+function renderLooks(){
+  const L=$('#looks');
+  if(!looks.length){L.innerHTML='<p class="mute">Nessun look ancora. Componilo nel camerino e premi Salva look.</p>';return}
+  L.innerHTML=looks.map((l,i)=>`<div class="lk"><button class="x" data-del="${l.id}" aria-label="Elimina look">×</button><button style="all:unset;cursor:pointer;display:block" data-i="${i}"><div class="mini"><div class="stage" id="mini${i}"></div></div><b>${esc(l.name)}</b><small>${esc(l.tags||'senza occasioni')}</small></button></div>`).join('');
+  looks.forEach((l,i)=>drawStage($('#mini'+i),l.slots,false));
+}
+$('#looks').onclick=async e=>{const d=e.target.closest('[data-del]');if(d){await api('looks/'+d.dataset.del,{method:'DELETE'});looks=await api('looks');renderLooks();return}const b=e.target.closest('[data-i]');if(!b)return;look={...looks[b.dataset.i].slots};renderStage();renderRail();go('look');toast('Look indossato')};
+
+/* ---------- impostazioni ---------- */
+function renderSettings(){segSet('#theme',prefs.theme);segSet('#indMode',prefs.ind);segSet('#poolMode',prefs.pool)}
+$('#theme').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.theme=b.dataset.v;applyTheme();renderSettings();savePrefs()};
+$('#indMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.ind=b.dataset.v;renderSettings();savePrefs()};
+$('#poolMode').onclick=e=>{const b=e.target.closest('button');if(!b)return;prefs.pool=b.dataset.v;renderSettings();savePrefs()};
+$('#reCoach').onclick=()=>{prefs.coach=false;savePrefs();go('look');renderStage()};
+
+/* ---------- navigazione ---------- */
+function go(t){$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));$$('main>section').forEach(s=>s.classList.toggle('on',s.id===t));if(t!=='scan')stopLive()}
+$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+$('#wxBtn').onclick=()=>{const w=ctx.weather;toast(w?`Adesso ${Math.round(w.temp)}°, ${COND[w.condition]||w.condition}. Gli avvisi non bloccano mai le tue scelte.`:'Imposta l\'entità meteo nella configurazione dell\'add-on.')};
+
+function renderAll(){renderCats();renderRail();renderStage();renderLooks();renderSettings();greet()}
+applyTheme();tick();setInterval(tick,10000);
+go(innerWidth>=960?'closet':'look');
+load().then(loadCtx);setInterval(loadCtx,10*60*1000);
+}
+</script>
+</body>
+</html>
