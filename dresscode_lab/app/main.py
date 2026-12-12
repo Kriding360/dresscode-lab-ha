@@ -39,7 +39,17 @@ def options() -> dict:
 
 OPT = options()
 ENGINE = engine.Engine(OPT.get("engine", "auto"), OPT.get("remote_worker_url") or "")
-TOKEN = os.environ.get("SUPERVISOR_TOKEN")
+def supervisor_token():
+    # s6-overlay v3 (immagini base di HA) può non passare le variabili del container al CMD: le tiene in questi file
+    t = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN")
+    for f in ("/run/s6/container_environment/SUPERVISOR_TOKEN", "/var/run/s6/container_environment/SUPERVISOR_TOKEN"):
+        if not t and os.path.exists(f):
+            t = open(f).read().strip()
+    print("Token di Home Assistant: " + ("trovato" if t else "MANCANTE, niente meteo né sensore"), flush=True)
+    return t
+
+
+TOKEN = supervisor_token()
 HA = "http://supervisor/core/api"
 
 # ---------- database ----------
@@ -109,6 +119,7 @@ async def worker():
 @app.on_event("startup")
 async def startup():
     asyncio.create_task(worker())
+    asyncio.create_task(publish_sensors())
     asyncio.get_running_loop().run_in_executor(None, ENGINE.warmup)
 
 
@@ -117,8 +128,15 @@ async def ha_get(path: str):
     if not TOKEN:
         return None
     async with httpx.AsyncClient(timeout=5) as c:
-        r = await c.get(f"{HA}{path}", headers={"Authorization": f"Bearer {TOKEN}"})
-        return r.json() if r.status_code == 200 else None
+        try:
+            r = await c.get(f"{HA}{path}", headers={"Authorization": f"Bearer {TOKEN}"})
+        except Exception as e:
+            print(f"Home Assistant non raggiungibile ({path}): {e}", flush=True)
+            return None
+        if r.status_code != 200:
+            print(f"Home Assistant {path}: HTTP {r.status_code}", flush=True)
+            return None
+        return r.json()
 
 
 async def publish_sensors():
