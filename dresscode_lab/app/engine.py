@@ -9,6 +9,11 @@ Sceglie da solo quanto spingere in base alla macchina:
 import io
 import os
 
+# modelli scaricati in /data (persistente): con s6-overlay le ENV del Dockerfile non arrivano al programma,
+# e in /root/.u2net verrebbero riscaricati (170 MB per i vestiti) a ogni aggiornamento
+if os.path.isdir("/data") and not os.environ.get("U2NET_HOME", "").startswith("/data"):
+    os.environ["U2NET_HOME"] = "/data/models"
+
 import httpx
 from PIL import Image, ImageChops, ImageFilter
 

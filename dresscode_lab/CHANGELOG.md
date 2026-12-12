@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- I modelli di ritaglio restano in `/data/models` anche dopo un aggiornamento (prima venivano riscaricati ogni volta, 170 MB per quello dei vestiti) e sono esclusi dai backup.
+
 ## 0.2.0
 - **Capo in 3D**: la scheda del capo mostra un oggetto 3D "gonfiato" dalla sagoma (davanti = foto, dietro = retro), da girare col dito; doppio tocco per davanti/dietro. Funziona anche su Echo Show e tablet economici; senza WebGL resta la vista a due facce.
 - **Volume ovunque**: ogni ritaglio riceve rilievo, luci e ombre sul server: grucce e camerino sembrano in 3D senza pesare sul dispositivo (i capi già fatti lo prendono con "Rifai il ritaglio").
