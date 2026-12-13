@@ -717,7 +717,7 @@ $('#fCam').onchange=e=>{const f=e.target.files[0];if(f)gotPhoto(f);e.target.valu
 $('#fGal').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length===1){side='front';gotPhoto(fs[0]);return}
   // più foto: una per capo, tipo da sistemare dopo nella scheda del capo
   for(const f of fs){const fd=new FormData();fd.append('photo',f);fd.append('name','Nuovo capo');fd.append('kind','tshirt');await api('items',{method:'POST',body:fd})}
-  toast(fs.length+' foto in coda: sistemale poi tenendo premuto il capo');go('closet');load()};
+  toast(fs.length+' foto in coda: poi tocca ogni capo per nome e tipo');go('closet');load()};
 $('#addBack').onclick=()=>{side='back';if(liveOk)startLive();else $('#fCam').click()};
 $('#detCancel').onclick=resetScan;
 function resetScan(){procId=null;wornSel='0';shot={front:null,back:null};side='front';$('#backOk').textContent='';$('#itName').value='';step(1);panel('srcPanel')}

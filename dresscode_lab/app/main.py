@@ -126,8 +126,28 @@ async def worker():
             await publish_sensors()
 
 
+async def resume_queue():
+    """La coda è in memoria: dopo un riavvio i capi rimasti "in coda" ripartono dalle foto originali.
+    Se un capo era già stato ripreso una volta (l'add-on si è fermato di nuovo su di lui) si usa il ritaglio normale."""
+    for r in db.execute("SELECT id, original, part, status FROM items WHERE status LIKE 'in coda%'").fetchall():
+        orig = MEDIA / (r["original"] or "")
+        if not r["original"] or not orig.exists():
+            db.execute("UPDATE items SET status='errore: foto originale mancante' WHERE id=?", (r["id"],))
+            continue
+        again = r["status"] == "in coda · ripreso"
+        part = "" if again else (r["part"] or "")
+        db.execute("UPDATE items SET status=?, part=? WHERE id=?", ("in coda · senza modello vestiti" if again else "in coda · ripreso", part, r["id"]))
+        await queue.put((r["id"], "front", orig.read_bytes(), part))
+        back = MEDIA / f"{r['id']}_origback.jpg"
+        if back.exists():
+            await queue.put((r["id"], "back", back.read_bytes(), part))
+        print(f"Ripreso il ritaglio di {r['id']}" + (" (ritaglio normale)" if again else ""), flush=True)
+    db.commit()
+
+
 @app.on_event("startup")
 async def startup():
+    await resume_queue()
     asyncio.create_task(worker())
     asyncio.create_task(publish_sensors())
     asyncio.get_running_loop().run_in_executor(None, ENGINE.warmup)

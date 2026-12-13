@@ -15,6 +15,7 @@ if os.path.isdir("/data") and not os.environ.get("U2NET_HOME", "").startswith("/
     os.environ["U2NET_HOME"] = "/data/models"
 
 import httpx
+import numpy as np
 from PIL import Image, ImageChops, ImageFilter
 
 MODELS = {"light": "u2netp", "quality": "birefnet-general-lite"}
@@ -61,11 +62,15 @@ class Engine:
         return self._session
 
     def _cloth(self):
-        """Modello che separa i vestiti dalla persona (sopra / sotto / abito intero), ~170 MB, caricato solo se serve."""
-        if self._cloth_session is None:
-            from rembg import new_session
-            self._cloth_session = new_session("u2net_cloth_seg")
-        return self._cloth_session
+        """Modello che separa i vestiti dalla persona (sopra / sotto / abito intero), ~170 MB.
+        Usato a 512x512 invece di 768x768 e senza "arena" di memoria: picco ~440 MB invece di ~1,9 GB
+        (a 768 il Raspberry con Home Assistant finiva la RAM e il sistema chiudeva l'add-on)."""
+        import onnxruntime as ort
+        so = ort.SessionOptions()
+        so.enable_cpu_mem_arena = False
+        so.enable_mem_pattern = False
+        so.intra_op_num_threads = min(4, os.cpu_count() or 2)
+        return ort.InferenceSession(str(cloth_model()), so, providers=["CPUExecutionProvider"])
 
     # ---- API usata dalla coda ----
     def cutout(self, raw: bytes, part: str = ""):
@@ -106,8 +111,14 @@ class Engine:
         else:
             box = (0, 0, W, H)
         crop = im.crop(box)
-        s = self._cloth()
-        z = s.inner_session.run(None, s.normalize(crop, (0.485, 0.456, 0.406), (0.229, 0.224, 0.225), (768, 768)))[0][0]
+        sess = self._cloth()   # caricato ogni volta e poi liberato: non tiene 180 MB occupati quando non serve
+        try:
+            x = np.asarray(crop.resize((CLOTH_SIZE, CLOTH_SIZE), Image.Resampling.LANCZOS), np.float32)
+            x = x / max(float(x.max()), 1e-6)
+            x = (x - (0.485, 0.456, 0.406)) / (0.229, 0.224, 0.225)
+            z = sess.run(None, {sess.get_inputs()[0].name: x.transpose(2, 0, 1)[None].astype(np.float32)})[0][0]
+        finally:
+            del sess
         e = np.exp(z - z.max(0, keepdims=True))
         p = e / e.sum(0, keepdims=True)
         cls = {"upper": (1, 3), "lower": (2,), "full": (1, 2, 3)}[part]
@@ -128,6 +139,80 @@ class Engine:
 
 
 WORN_PARTS = ("upper", "lower", "full")
+CLOTH_SIZE = 512
+
+
+def _varint(b, i):
+    r = sh = 0
+    while True:
+        c = b[i]
+        i += 1
+        r |= (c & 0x7F) << sh
+        sh += 7
+        if c < 0x80:
+            return r, i
+
+
+def _fields(b, start, end):
+    """Campi di un messaggio protobuf: (numero, inizio, fine) del contenuto (solo quelli a lunghezza)."""
+    i = start
+    while i < end:
+        key, i = _varint(b, i)
+        wt = key & 7
+        if wt == 0:
+            _, i = _varint(b, i)
+        elif wt == 1:
+            i += 8
+        elif wt == 5:
+            i += 4
+        elif wt == 2:
+            n, i = _varint(b, i)
+            yield key >> 3, i, i + n
+            i += n
+        else:
+            raise ValueError("protobuf inatteso")
+
+
+def cloth_model():
+    """Il modello dei vestiti con altezza e larghezza libere (l'originale accetta solo 768x768).
+    Conversione fatta una volta: nei dim 2 e 3 di ingresso e uscita "dim_value 768" (08 80 06) diventa
+    "dim_param h/w" (12 01 68): stessi byte, quindi nessuna lunghezza da ricalcolare. Niente pacchetto onnx."""
+    home = os.environ.get("U2NET_HOME") or os.path.expanduser("~/.u2net")
+    out = os.path.join(home, "u2net_cloth_seg_dyn.onnx")
+    if os.path.exists(out):
+        return out
+    from rembg.sessions.u2net_cloth_seg import Unet2ClothSession
+    src = Unet2ClothSession.download_models()
+    b = bytearray(open(src, "rb").read())
+    done = 0
+    for f, gs, ge in _fields(b, 0, len(b)):
+        if f != 7:                      # ModelProto.graph
+            continue
+        for g, vs, ve in _fields(b, gs, ge):
+            if g not in (11, 12):       # GraphProto.input / output
+                continue
+            for t, ts, te in _fields(b, vs, ve):
+                if t != 2:              # ValueInfoProto.type
+                    continue
+                for tt, tts, tte in _fields(b, ts, te):
+                    if tt != 1:         # TypeProto.tensor_type
+                        continue
+                    for sh, ss, se in _fields(b, tts, tte):
+                        if sh != 2:     # Tensor.shape
+                            continue
+                        dims = [(ds, de) for d, ds, de in _fields(b, ss, se) if d == 1]
+                        for k, letter in ((2, b"h"), (3, b"w")):
+                            if len(dims) == 4 and bytes(b[dims[k][0]:dims[k][1]]) == b"\x08\x80\x06":
+                                b[dims[k][0]:dims[k][1]] = b"\x12\x01" + letter
+                                done += 1
+    if done < 4:
+        raise RuntimeError(f"modello dei vestiti inatteso ({done} dimensioni convertite)")
+    with open(out + ".tmp", "wb") as fh:
+        fh.write(b)
+    os.replace(out + ".tmp", out)
+    os.remove(src)                       # l'originale non serve più: 176 MB in meno
+    print("Modello dei vestiti pronto (dimensione libera, 512 px)", flush=True)
+    return out
 
 
 def tidy(im: Image.Image) -> Image.Image:
