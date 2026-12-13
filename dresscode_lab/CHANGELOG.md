@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+- Si adatta a ogni schermo: sul telefono intestazione e schede più piccole, il camerino prende l'altezza che resta (la figura intera sta in una schermata), su Echo Show e tablet resta grande.
+- Dentro la plancia di Casa Kiosk: scorrere col dito sulla parte alta (titolo, ora, meteo, titoli delle sezioni) passa alla scheda successiva o precedente della plancia; sui capi e nel camerino lo scorrere continua a cambiare i vestiti.
+
 ## 0.2.3
 - Camerino: un capo ancora in ritaglio all'apertura della pagina restava fuori anche quando era pronto ("Sopra: digitalizza un capo" con la felpa nell'armadio).
 - Meteo: di notte col cielo sereno la luna invece del sole.
