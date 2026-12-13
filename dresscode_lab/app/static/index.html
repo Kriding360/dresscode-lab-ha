@@ -521,7 +521,7 @@ function renderRail(){
   $('#rack').classList.toggle('onlyShelf',cat==='scarpe'&&shoes.length>0);
   $('#rack').classList.toggle('noHang',!list.length&&shoes.length>0);
   $('#shoes').innerHTML=shoes.map(i=>`<button class="sh${worn.includes(i.id)?' worn':''}" data-id="${i.id}" aria-label="${esc(i.name)}"><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…'}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join('');
-  $('#hangers').innerHTML=list.length?list.map((i,n)=>`<button class="hg${worn.includes(i.id)?' worn':''}${fresh.has(i.id)?' new':''}" style="--i:${n}" data-id="${i.id}" aria-label="${esc(i.name)}"><svg class="hook" viewBox="0 0 44 30"><path d="M22 11c0-6 7-6 7-10" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linecap="round"/><path d="M2 29 22 11l20 18" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linejoin="round"/></svg><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…<br>'+esc(i.status)}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join(''):shoes.length?'':`<div class="empty">${items.length?'Nessun capo qui per questa stagione.':'L\'armadio è vuoto.<br>Vai su <b>Digitalizza</b> e fotografa il primo capo.'}</div>`;
+  $('#hangers').innerHTML=list.length?list.map((i,n)=>`<button class="hg${worn.includes(i.id)?' worn':''}${fresh.has(i.id)?' new':''}" style="--i:${n}" data-id="${i.id}" aria-label="${esc(i.name)}"><svg class="hook" viewBox="0 0 44 30"><path d="M22 11c0-6 7-6 7-10" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linecap="round"/><path d="M2 29 22 11l20 18" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linejoin="round"/></svg><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…<br>'+esc(i.status)}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join(''):shoes.length?'':`<div class="empty">${cat==='scarpe'?'Lo scaffale delle scarpe è vuoto.<br>Vai su <b>Digitalizza</b> → Scarpe e fotografa un paio.':items.length?'Nessun capo qui per questa stagione.':'L\'armadio è vuoto.<br>Vai su <b>Digitalizza</b> e fotografa il primo capo.'}</div>`;
   fresh.clear();
 }
 $('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;renderCats();renderRail()};
@@ -800,7 +800,7 @@ go(innerWidth>=960?'closet':'look');
 load().then(()=>{openFrom();loadCtx()});setInterval(loadCtx,10*60*1000);
 function openFrom(){let o=null;try{o=JSON.parse(localStorage.getItem('dresscode-open')||'null')}catch(_){}
   if(!o||Date.now()-o.t>20000)return;localStorage.removeItem('dresscode-open');
-  cat=CATS.some(c=>c[0]===o.cat)?o.cat:'tutti';go('closet');renderCats();renderRail();$('#hangers').scrollLeft=0;$('#shoes').scrollLeft=0}
+  cat=CATS.some(c=>c[0]===o.cat)?o.cat:'tutti';go('closet');renderCats();renderRail();$('#hangers').scrollLeft=0;$('#shoes').scrollLeft=0;$('#cats [aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'})}
 addEventListener('storage',e=>{if(e.key==='dresscode-open'&&e.newValue)openFrom()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)openFrom()});
 }

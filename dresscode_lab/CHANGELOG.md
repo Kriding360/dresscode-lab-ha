@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.6
+- Aperto dalla scarpiera, la categoria Scarpe si vede anche sul telefono (la fila delle categorie scorre da sola); con lo scaffale vuoto spiega come aggiungere le scarpe.
+
 ## 0.2.5
 - Scarpe su uno scaffale di legno sotto le grucce, in piedi come in una scarpiera vera (non più appese); nella categoria Scarpe si vede solo lo scaffale.
 - Toccando la scarpiera nella planimetria di Casa Kiosk il Guardaroba si apre direttamente sulle scarpe; toccando un armadio si apre su tutti i capi.
