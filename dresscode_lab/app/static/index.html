@@ -20,7 +20,7 @@
 --panel:rgba(255,255,255,.93);--panel2:#f3f5fb;--stage2:#e6e3f6;--line:rgba(25,40,80,.12);
 --ink:#18243f;--mute:#5a6684;--acc:#2a4c8a;--accInk:#fff;--ok:#127a5f;--warn:#b0530c;--danger:#c0283c}
 /* modalità leggera (Echo Show, dispositivi con poca memoria): niente sfocature né animazioni continue */
-.lite main>section{backdrop-filter:none}.lite .hg,.lite .mascot{animation:none!important}.lite .scene .moon{box-shadow:none}
+.lite main>section{backdrop-filter:none}.lite .hg{animation:none!important}.lite .scene .moon{box-shadow:none}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
@@ -36,15 +36,12 @@ button{cursor:pointer}
 .scene svg{position:absolute;left:0;right:0;width:100%;top:120px;height:160px}
 
 header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 8px;max-width:1400px;margin:auto}
-.mascot{width:58px;height:58px;flex:none;animation:bob 4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-4px)}}
-.bubble{background:var(--panel);border-radius:18px 18px 18px 4px;padding:8px 14px;box-shadow:0 6px 20px rgba(10,20,50,.15);max-width:460px}
-.bubble b{display:block;font-size:18px}.bubble span{color:var(--mute);font-size:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:.2px}.brand svg{width:26px;height:26px;color:var(--acc)}
 .hud{margin-left:auto;display:flex;gap:8px}
 .chip{background:var(--panel);border-radius:16px;padding:8px 14px;box-shadow:0 6px 20px rgba(10,20,50,.12);display:flex;align-items:center;gap:8px;border:0;min-height:48px}
 .clock{font-size:30px;font-weight:600;line-height:1}
 .wx b{font-size:20px}.wx small{display:block;color:var(--mute);font-size:12px;line-height:1}
-@media(max-width:640px){.bubble span{display:none}.clock{font-size:22px}.mascot{width:44px;height:44px}.wx small{display:none}}
+@media(max-width:640px){.brand{font-size:17px}.clock{font-size:22px}.wx small{display:none}}
 
 nav{display:flex;gap:6px;justify-content:center;padding:4px 12px 10px;overflow-x:auto}
 @media(max-width:700px){nav{justify-content:flex-start}nav button{flex:none}}
@@ -76,15 +73,7 @@ input,select{background:var(--panel2);border:1px solid var(--line);border-radius
 </div>
 
 <header>
-  <svg class="mascot" viewBox="0 0 64 64" aria-label="Mascotte">
-    <path d="M32 14c0-5 7-5 7-10" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
-    <path d="M6 44 32 18l26 26z" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="32" cy="40" r="17" fill="#f6efe4"/><circle cx="32" cy="40" r="17" fill="none" stroke="var(--acc)" stroke-width="1.5"/>
-    <circle cx="26" cy="38" r="2.6" fill="#18243f"/><circle cx="38" cy="38" r="2.6" fill="#18243f"/>
-    <path d="M27 45q5 4 10 0" fill="none" stroke="#18243f" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="21" cy="44" r="2.5" fill="#ff9cb8" opacity=".7"/><circle cx="43" cy="44" r="2.5" fill="#ff9cb8" opacity=".7"/>
-  </svg>
-  <div class="bubble"><b id="greet">Ciao</b><span id="tip">Carico il tuo armadio…</span></div>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5V6.8a2 2 0 1 1 2-2"/><path d="M12 7.5 2.8 15.2c-.8.7-.3 1.8.7 1.8h17c1 0 1.5-1.1.7-1.8z"/></svg><b>Guardaroba</b></div>
   <div class="hud">
     <div class="chip clock" id="clock">--:--</div>
     <button class="chip wx" id="wxBtn" aria-label="Meteo"><span id="wxIco"></span><span><b id="wxT">--</b><small id="wxC">meteo</small></span></button>
@@ -436,18 +425,8 @@ async function loadCtx(){
 }
 const COND={'clear-night':'sereno','cloudy':'nuvoloso','fog':'nebbia','hail':'grandine','lightning':'temporale','lightning-rainy':'temporale','partlycloudy':'poco nuvoloso','pouring':'pioggia forte','rainy':'pioggia','snowy':'neve','snowy-rainy':'nevischio','sunny':'sole','windy':'vento','windy-variant':'vento'};
 const RAINY=c=>/rain|pour|lightning|snow|hail/.test(c||'');
-function wxIcon(c){const r=RAINY(c);return `<svg width="32" height="32" viewBox="0 0 40 40"><path d="M10 6c0 4 3 3 3 6" stroke="var(--acc)" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M4 22 13 13l9 9" stroke="var(--acc)" stroke-width="2" fill="none" stroke-linejoin="round"/>${/sun|clear/.test(c||'')?'<circle cx="28" cy="16" r="7" fill="#f5b941"/>':'<path d="M16 30h16a5 5 0 0 0 0-10 8 8 0 0 0-15 1 4.5 4.5 0 0 0-1 9z" fill="var(--mute)"/>'}${r?'<path d="M19 33l-1.5 4M25 33l-1.5 4M31 33l-1.5 4" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round"/>':''}</svg>`}
-function greet(){
-  const h=new Date().getHours(),n=(ctx.user||'').split(' ')[0];
-  $('#greet').textContent=(h<12?'Buongiorno':h<18?'Buon pomeriggio':'Buonasera')+(n?', '+n:'');
-  const w=ctx.weather;let t;
-  if(!items.length)t='Armadio vuoto: inizia da Digitalizza.';
-  else if(w&&RAINY(w.condition))t='Fuori piove: pensiamo a qualcosa che non tema l\'acqua.';
-  else if(w&&w.temp!=null&&w.temp<8)t='Fa freddo: un capospalla caldo è d\'obbligo.';
-  else if(w&&w.temp!=null&&w.temp>25)t='Giornata calda: vai leggero.';
-  else t='Hai '+items.filter(ready).length+' capi pronti. Cosa mettiamo oggi?';
-  $('#tip').textContent=t;
-}
+function wxIcon(c){const r=RAINY(c);return `<svg width="32" height="32" viewBox="0 0 40 40">${/sun|clear/.test(c||'')?'<circle cx="20" cy="18" r="8" fill="#f5b941"/>':'<path d="M16 30h16a5 5 0 0 0 0-10 8 8 0 0 0-15 1 4.5 4.5 0 0 0-1 9z" fill="var(--mute)"/>'}${r?'<path d="M19 33l-1.5 4M25 33l-1.5 4M31 33l-1.5 4" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round"/>':''}</svg>`}
+function greet(){}   /* 0.2.2: niente saluto né consigli in cima, lo spazio va all'armadio */
 function tick(){const d=new Date();$('#clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 
 /* ---------- camerino ---------- */

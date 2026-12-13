@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2
+- Via la mascotte (gruccia con il sorriso) e il fumetto "Buongiorno… / Armadio vuoto" in cima: al loro posto il titolo Guardaroba, sobrio, con ora e meteo. Icona del meteo senza gruccia.
+
 ## 0.2.1
 - **Capo indossato sul Raspberry**: il modello dei vestiti girava a 768 px e usava fino a 1,9 GB di RAM, il sistema chiudeva l'add-on ("Killed"). Ora gira a 512 px senza riserva di memoria: picco ~450 MB, stesso risultato. Il modello viene convertito una volta sola al primo uso.
 - Dopo un riavvio i capi rimasti "in coda" ripartono da soli dalle foto originali (se l'add-on si ferma due volte sullo stesso capo, si usa il ritaglio normale).
