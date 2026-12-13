@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+- Camerino: un capo ancora in ritaglio all'apertura della pagina restava fuori anche quando era pronto ("Sopra: digitalizza un capo" con la felpa nell'armadio).
+- Meteo: di notte col cielo sereno la luna invece del sole.
+
 ## 0.2.2
 - Via la mascotte (gruccia con il sorriso) e il fumetto "Buongiorno… / Armadio vuoto" in cima: al loro posto il titolo Guardaroba, sobrio, con ora e meteo. Icona del meteo senza gruccia.
 

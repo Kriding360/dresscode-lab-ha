@@ -408,7 +408,8 @@ async function load(){
   [items,looks]=await Promise.all([api('items'),api('looks')]).catch(()=>[[],[]]);
   try{const p=await api('prefs');Object.assign(prefs,p)}catch(e){}
   applyTheme();
-  for(const s of SLOTS){if(look[s]===undefined||(look[s]&&!get(look[s]))){const p=pool(s).filter(Boolean);look[s]=OPTIONAL.includes(s)?null:(p[0]||null)}}
+  for(const s of SLOTS){if(look[s]===undefined||(look[s]===null&&!OPTIONAL.includes(s))||(look[s]&&!get(look[s]))){   /* anche un posto rimasto vuoto perché il capo era ancora in ritaglio */
+    const p=pool(s).filter(Boolean);look[s]=OPTIONAL.includes(s)?null:(p[0]||null)}}
   renderAll();
   if(items.some(i=>i.status!=='ready'&&!String(i.status).startsWith('errore')))setTimeout(load,2500);
 }
@@ -425,7 +426,7 @@ async function loadCtx(){
 }
 const COND={'clear-night':'sereno','cloudy':'nuvoloso','fog':'nebbia','hail':'grandine','lightning':'temporale','lightning-rainy':'temporale','partlycloudy':'poco nuvoloso','pouring':'pioggia forte','rainy':'pioggia','snowy':'neve','snowy-rainy':'nevischio','sunny':'sole','windy':'vento','windy-variant':'vento'};
 const RAINY=c=>/rain|pour|lightning|snow|hail/.test(c||'');
-function wxIcon(c){const r=RAINY(c);return `<svg width="32" height="32" viewBox="0 0 40 40">${/sun|clear/.test(c||'')?'<circle cx="20" cy="18" r="8" fill="#f5b941"/>':'<path d="M16 30h16a5 5 0 0 0 0-10 8 8 0 0 0-15 1 4.5 4.5 0 0 0-1 9z" fill="var(--mute)"/>'}${r?'<path d="M19 33l-1.5 4M25 33l-1.5 4M31 33l-1.5 4" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round"/>':''}</svg>`}
+function wxIcon(c){const r=RAINY(c);return `<svg width="32" height="32" viewBox="0 0 40 40">${c==='clear-night'?'<path d="M24 9a10 10 0 1 0 8 15 8 8 0 0 1-8-15z" fill="#f1dcb0"/>':/sun|clear/.test(c||'')?'<circle cx="20" cy="18" r="8" fill="#f5b941"/>':'<path d="M16 30h16a5 5 0 0 0 0-10 8 8 0 0 0-15 1 4.5 4.5 0 0 0-1 9z" fill="var(--mute)"/>'}${r?'<path d="M19 33l-1.5 4M25 33l-1.5 4M31 33l-1.5 4" stroke="#4aa3ff" stroke-width="2.2" stroke-linecap="round"/>':''}</svg>`}
 function greet(){}   /* 0.2.2: niente saluto né consigli in cima, lo spazio va all'armadio */
 function tick(){const d=new Date();$('#clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 
