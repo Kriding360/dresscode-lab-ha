@@ -10,6 +10,13 @@ Lingua dell'interfaccia e delle spiegazioni all'utente: italiano, passo passo.
 - `dresscode_lab/app/static/index.html`: interfaccia stile reel. Armadio a grucce con le foto ritagliate, camerino con look componibile e swipe per slot, Atelier neon per digitalizzare (Casa Kiosk → fotocamera live in https → foto dal sistema → galleria multipla), retro facoltativo, scheda del capo con vista 3D a due facce ruotabile, look salvati, impostazioni.
 - Verificato in locale: caricamento, ritaglio reale con u2netp, miniature, colore dominante, interfaccia su tablet 1280×800 e telefono 390×844 senza errori.
 
+## 0.2.x (13/12/2026, installata sul Pi e verificata)
+
+- Scheda del capo con mesh WebGL gonfiata dalla sagoma (modulo V3 in index.html), volume/luci lato server (`engine.volume` → `_v.png`), tocco sul capo = scheda (elimina, modifica, rifai ritaglio).
+- Capo indossato (`part` upper/lower/full): `_worn` inquadra la persona con u2netp e usa `u2net_cloth_seg` a **512 px** (convertito una volta in `/data/models/u2net_cloth_seg_dyn.onnx` patchando i byte delle dimensioni; a 768 px il Pi andava in OOM "Killed"). Modelli in `/data/models` (U2NET_HOME forzato in engine.py: s6 non passa le ENV), esclusi dai backup.
+- Coda in memoria: `resume_queue` all'avvio riprende i capi "in coda" (seconda volta → ritaglio normale).
+- Test in locale con Python 3.12 (winget) e venv nello scratchpad; i download di rembg da Python falliscono per SSL: scaricare i modelli con curl e usare U2NET_HOME.
+
 ## Vincoli
 
 - Raspberry Pi 4, **nessun SSH**: tutto si installa dall'interfaccia HA. L'add-on viene compilato **sul dispositivo** dal Dockerfile (niente immagini precompilate per ora). La prima installazione sul Pi richiede 15–30 minuti.
