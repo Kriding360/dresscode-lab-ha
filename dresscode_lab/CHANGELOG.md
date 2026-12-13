@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+- Scarpe su uno scaffale di legno sotto le grucce, in piedi come in una scarpiera vera (non più appese); nella categoria Scarpe si vede solo lo scaffale.
+- Toccando la scarpiera nella planimetria di Casa Kiosk il Guardaroba si apre direttamente sulle scarpe; toccando un armadio si apre su tutti i capi.
+
 ## 0.2.4
 - Si adatta a ogni schermo: sul telefono intestazione e schede più piccole, il camerino prende l'altezza che resta (la figura intera sta in una schermata), su Echo Show e tablet resta grande.
 - Dentro la plancia di Casa Kiosk: scorrere col dito sulla parte alta (titolo, ora, meteo, titoli delle sezioni) passa alla scheda successiva o precedente della plancia; sui capi e nel camerino lo scorrere continua a cambiare i vestiti.

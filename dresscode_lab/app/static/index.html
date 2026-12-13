@@ -160,6 +160,19 @@ input,select{background:var(--panel2);border:1px solid var(--line);border-radius
 .busy{position:absolute;inset:0;border-radius:12px;background:linear-gradient(180deg,transparent,rgba(54,240,208,.35),transparent) 0 0/100% 40% no-repeat,var(--deep);animation:scanbg 1.4s linear infinite;display:grid;place-items:center;color:var(--neon);font-size:12px;text-align:center;padding:6px}
 @keyframes scanbg{from{background-position:0 -40%}to{background-position:0 140%}}
 .empty{padding:40px 12px;text-align:center;color:var(--mute)}
+/* scaffale delle scarpe: in piedi su un ripiano di legno, sotto le grucce (o da solo nella categoria Scarpe) */
+.shelf{margin-top:14px}.shelf[hidden]{display:none}
+.shoes{--g:92px;display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;padding:0 4px 4px;scrollbar-width:thin;
+  background:linear-gradient(180deg,#c99a68,#a8774a 60%,#7e5634) 0 calc(var(--g) + 8px)/100% 14px no-repeat local}
+.sh{flex:none;width:124px;border:0;background:none;padding:8px 6px 0;color:inherit;display:flex;flex-direction:column;align-items:center;scroll-snap-align:start}
+.sh .gar{width:100%;height:var(--g);display:flex;align-items:flex-end;justify-content:center;transition:transform .22s ease}
+.sh .gar img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 5px 3px rgba(0,0,0,.35))}
+.sh:hover .gar,.sh:focus-visible .gar,.sh:active .gar{transform:translateY(-6px) scale(1.06)}
+.sh .tag{margin-top:22px}
+.sh.worn .tag{background:var(--acc);color:var(--accInk)}
+.rack.onlyShelf .bar,.rack.onlyShelf .hangers,.rack.noHang .bar,.rack.noHang .hangers{display:none}
+.rack.onlyShelf .shelf,.rack.noHang .shelf{margin-top:30px}
+@media(max-width:520px){.shoes{--g:76px}.sh{width:102px}}
 .railNav{display:flex;gap:6px}.railNav button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel2)}
 </style>
 <section id="closet">
@@ -170,7 +183,8 @@ input,select{background:var(--panel2);border:1px solid var(--line);border-radius
   </div>
   <div class="clBody">
     <div class="cats" id="cats"></div>
-    <div class="rack"><div class="bar"></div><div class="hangers" id="hangers"></div>
+    <div class="rack" id="rack"><div class="bar"></div><div class="hangers" id="hangers"></div>
+      <div class="shelf" id="shelf" hidden><div class="shoes" id="shoes"></div></div>
       <p class="mute" style="margin:4px 0 0">Tocca un capo per vederlo in 3D, indossarlo, modificarlo o eliminarlo</p>
     </div>
   </div>
@@ -498,9 +512,16 @@ function renderCats(){
   $('#cats').innerHTML=CATS.map(([k,v])=>{const n=items.filter(i=>(k==='tutti'||i.cat===k)&&inSeason(i)).length;return`<button data-c="${k}" aria-pressed="${k===cat}">${v}<span>${n}</span></button>`}).join('');
 }
 let fresh=new Set();
+const isShoe=i=>i.cat==='scarpe'||(KIND[i.kind]||[])[1]==='shoes';
 function renderRail(){
-  const worn=Object.values(look),list=items.filter(i=>(cat==='tutti'||i.cat===cat)&&inSeason(i));
-  $('#hangers').innerHTML=list.length?list.map((i,n)=>`<button class="hg${worn.includes(i.id)?' worn':''}${fresh.has(i.id)?' new':''}" style="--i:${n}" data-id="${i.id}" aria-label="${esc(i.name)}"><svg class="hook" viewBox="0 0 44 30"><path d="M22 11c0-6 7-6 7-10" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linecap="round"/><path d="M2 29 22 11l20 18" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linejoin="round"/></svg><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…<br>'+esc(i.status)}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join(''):`<div class="empty">${items.length?'Nessun capo qui per questa stagione.':'L\'armadio è vuoto.<br>Vai su <b>Digitalizza</b> e fotografa il primo capo.'}</div>`;
+  const worn=Object.values(look),all=items.filter(i=>(cat==='tutti'||i.cat===cat)&&inSeason(i));
+  const list=all.filter(i=>!isShoe(i)),shoes=all.filter(isShoe);
+  // scarpe sullo scaffale, in piedi; le grucce restano per il resto
+  $('#shelf').hidden=!shoes.length;
+  $('#rack').classList.toggle('onlyShelf',cat==='scarpe'&&shoes.length>0);
+  $('#rack').classList.toggle('noHang',!list.length&&shoes.length>0);
+  $('#shoes').innerHTML=shoes.map(i=>`<button class="sh${worn.includes(i.id)?' worn':''}" data-id="${i.id}" aria-label="${esc(i.name)}"><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…'}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join('');
+  $('#hangers').innerHTML=list.length?list.map((i,n)=>`<button class="hg${worn.includes(i.id)?' worn':''}${fresh.has(i.id)?' new':''}" style="--i:${n}" data-id="${i.id}" aria-label="${esc(i.name)}"><svg class="hook" viewBox="0 0 44 30"><path d="M22 11c0-6 7-6 7-10" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linecap="round"/><path d="M2 29 22 11l20 18" fill="none" stroke="#9aa2b4" stroke-width="2.4" stroke-linejoin="round"/></svg><div class="gar">${ready(i)?`<img src="${src(i)}" alt="" loading="lazy">`:`<div class="busy">${String(i.status).startsWith('errore')?'Ritaglio non riuscito<br>toccami':'scansione…<br>'+esc(i.status)}</div>`}</div><span class="tag">${i.favorite?'★ ':''}${esc(i.name)}</span></button>`).join(''):shoes.length?'':`<div class="empty">${items.length?'Nessun capo qui per questa stagione.':'L\'armadio è vuoto.<br>Vai su <b>Digitalizza</b> e fotografa il primo capo.'}</div>`;
   fresh.clear();
 }
 $('#cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;cat=b.dataset.c;renderCats();renderRail()};
@@ -513,6 +534,11 @@ hs.addEventListener('pointerup',e=>{const t=tap0;tap0=null;if(!t)return;if(Math.
 hs.addEventListener('pointercancel',()=>{tap0=null});
 hs.addEventListener('keydown',e=>{const b=e.target.closest('.hg');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openSheet(b.dataset.id)}});
 hs.addEventListener('contextmenu',e=>e.preventDefault());
+{const sw=$('#shoes');let t0=null;
+  sw.addEventListener('pointerdown',e=>{const b=e.target.closest('.sh');t0=b?{id:b.dataset.id,x:e.clientX,y:e.clientY,sl:sw.scrollLeft}:null});
+  sw.addEventListener('pointerup',e=>{const t=t0;t0=null;if(!t)return;if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>12||Math.abs(sw.scrollLeft-t.sl)>8)return;openSheet(t.id)});
+  sw.addEventListener('pointercancel',()=>{t0=null});sw.addEventListener('contextmenu',e=>e.preventDefault());
+  sw.addEventListener('keydown',e=>{const b=e.target.closest('.sh');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openSheet(b.dataset.id)}});}
 
 /* ---------- scheda capo 3D ---------- */
 /* V3: il capo diventa un oggetto 3D "gonfiato" dalla sua sagoma (davanti = foto, dietro = retro o davanti specchiato).
@@ -771,7 +797,12 @@ $('#wxBtn').onclick=()=>{const w=ctx.weather;toast(w?`Adesso ${Math.round(w.temp
 function renderAll(){renderCats();renderRail();renderStage();renderLooks();renderSettings();greet()}
 applyTheme();tick();setInterval(tick,10000);
 go(innerWidth>=960?'closet':'look');
-load().then(loadCtx);setInterval(loadCtx,10*60*1000);
+load().then(()=>{openFrom();loadCtx()});setInterval(loadCtx,10*60*1000);
+function openFrom(){let o=null;try{o=JSON.parse(localStorage.getItem('dresscode-open')||'null')}catch(_){}
+  if(!o||Date.now()-o.t>20000)return;localStorage.removeItem('dresscode-open');
+  cat=CATS.some(c=>c[0]===o.cat)?o.cat:'tutti';go('closet');renderCats();renderRail();$('#hangers').scrollLeft=0;$('#shoes').scrollLeft=0}
+addEventListener('storage',e=>{if(e.key==='dresscode-open'&&e.newValue)openFrom()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)openFrom()});
 }
 
 /* dentro la plancia (iframe): scorrere sulla parte alta (titolo, ora, meteo, titoli delle sezioni) cambia scheda
